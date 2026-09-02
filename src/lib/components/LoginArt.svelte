@@ -2,31 +2,59 @@
 /**
  * LoginArt — decorative "space" panel shown beside the login form.
  *
- * For now this is a static, dependency-free CSS scene (gradient sky + starfield
- * + horizon glow) so the split-screen layout lands without pulling in a 3D
- * stack. It is deliberately isolated in its own component: the `canvas` mount
- * point below is where the future anime.js + three.js animated scene attaches,
- * so swapping the placeholder for the real thing never touches the login page.
+ * The base layer is a static, dependency-free CSS scene (gradient sky +
+ * starfield + horizon glow) that always renders. Over it, an optional animated
+ * three.js scene mounts into `host` as a progressive enhancement — but only
+ * when `shouldAnimateArt` agrees (motion allowed, panel actually visible). The
+ * three.js code lives in a separate module reached through a dynamic import, so
+ * `three` stays out of the main login bundle and off the server/headless path.
  *
  * Purely decorative, hence aria-hidden — it carries no information a
  * screen-reader user needs.
  */
+import type { Attachment } from "svelte/attachments";
+import { readAnimationEnv, shouldAnimateArt } from "$lib/anim/should-animate";
+
 interface Props {
 	class?: string;
 }
 
 const { class: className = "" }: Props = $props();
+
+/**
+ * Mount the optional three.js scene into the element, or leave the CSS
+ * placeholder alone when animation is not wanted. Runs only in the browser
+ * once the element is in the DOM; the returned teardown disposes the scene.
+ */
+const scene: Attachment<HTMLElement> = (el) => {
+	if (!shouldAnimateArt(readAnimationEnv())) return;
+
+	let alive = true;
+	let dispose = (): void => {};
+
+	import("$lib/anim/login-scene").then(({ createLoginScene }) => {
+		if (!alive) {
+			return;
+		}
+		dispose = createLoginScene(el).dispose;
+	});
+
+	return () => {
+		alive = false;
+		dispose();
+	};
+};
 </script>
 
 <div
 	class="login-art relative overflow-hidden {className}"
 	aria-hidden="true"
 >
-	<!-- Future three.js/anime.js scene mounts here. -->
-	<canvas class="pointer-events-none absolute inset-0 size-full"></canvas>
-
 	<div class="login-art-stars absolute inset-0"></div>
 	<div class="login-art-glow absolute inset-x-0 bottom-0 h-1/3"></div>
+
+	<!-- Optional three.js scene mounts its <svg> here, above the CSS backdrop. -->
+	<div {@attach scene} class="pointer-events-none absolute inset-0"></div>
 
 	<div class="absolute inset-x-0 bottom-0 p-10 text-right">
 		<p class="text-sm font-medium text-white/70">Kyanite control plane</p>
