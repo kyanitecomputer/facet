@@ -23,7 +23,7 @@ all npm packages live under `devDependencies`.
 | i18n | [Paraglide JS](https://paraglidejs.com/sveltekit) (inlang) | 2.24.1 | Compiler-based, tree-shakable i18n (en/de/zh/ja) |
 | Backend comms | [`@nats-io/nats-core`](https://github.com/nats-io/nats.js) | 3.4.0 | NATS over WebSocket |
 | | [`@nats-io/jetstream`](https://github.com/nats-io/nats.js) | 3.4.0 | JetStream client seam |
-| Observability | [OpenTelemetry Web SDK](https://opentelemetry.io/docs/languages/js/) | 2.8.0 / 0.219.0 | Optional OTLP/HTTP browser tracing |
+| Observability | [OpenTelemetry Web SDK](https://opentelemetry.io/docs/languages/js/) | 2.10.0 / 0.221.0 | Optional OTLP/HTTP browser tracing |
 | Validation | [zod](https://zod.dev) | 4.4.3 | Runtime validation of untrusted payloads |
 | Desktop | [Tauri v2](https://tauri.app) | 2.11 | Native shell wrapping the same SPA (`src-tauri/`) |
 | Lint/format | [Biome](https://biomejs.dev) | 2.5.9 | Single tool for lint + format (incl. Svelte) |
