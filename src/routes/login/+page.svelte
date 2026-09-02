@@ -1,10 +1,10 @@
 <script lang="ts">
-import KeyRound from "@lucide/svelte/icons/key-round";
 import { goto } from "$app/navigation";
 import LanguageSwitcher from "$lib/components/LanguageSwitcher.svelte";
 import LoginArt from "$lib/components/LoginArt.svelte";
 import ThemeToggle from "$lib/components/ThemeToggle.svelte";
 import { Button } from "$lib/components/ui";
+import WorkosMark from "$lib/components/WorkosMark.svelte";
 import { signIn } from "$lib/connection";
 import { m } from "$lib/paraglide/messages.js";
 
@@ -123,7 +123,7 @@ async function onsubmit(event: SubmitEvent) {
 					{m.login_sso_google()}
 				</Button>
 				<Button variant="outline" onclick={() => onSso("saml")}>
-					<KeyRound class="size-4" aria-hidden="true" />
+					<WorkosMark class="size-4" />
 					{m.login_sso_saml()}
 				</Button>
 			</div>
