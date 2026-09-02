@@ -1,14 +1,9 @@
 <script lang="ts">
 import { goto } from "$app/navigation";
 import LanguageSwitcher from "$lib/components/LanguageSwitcher.svelte";
+import LoginArt from "$lib/components/LoginArt.svelte";
 import ThemeToggle from "$lib/components/ThemeToggle.svelte";
-import {
-	Button,
-	Card,
-	CardContent,
-	CardHeader,
-	CardTitle,
-} from "$lib/components/ui";
+import { Button } from "$lib/components/ui";
 import { signIn } from "$lib/connection";
 import { m } from "$lib/paraglide/messages.js";
 
@@ -42,25 +37,26 @@ async function onsubmit(event: SubmitEvent) {
 	<title>{m.app_name()} · {m.login_title()}</title>
 </svelte:head>
 
-<div class="grid min-h-screen place-items-center bg-surface-muted px-4">
-	<Card class="w-full max-w-sm bg-surface">
-		<CardHeader>
-			<div class="flex items-center justify-between gap-2">
-				<div class="flex items-center gap-2">
-					<span class="grid size-8 place-items-center rounded bg-accent font-bold text-accent-foreground">
-						F
-					</span>
-					<CardTitle>{m.login_title()}</CardTitle>
-				</div>
-				<div class="flex items-center gap-1">
-					<LanguageSwitcher />
-					<ThemeToggle />
-				</div>
+<div class="grid min-h-screen lg:grid-cols-[minmax(0,32rem)_1fr]">
+	<!-- Left: the sign-in form. Holds every auth option we support. -->
+	<div class="relative flex flex-col justify-center px-6 py-12 sm:px-12 lg:px-16">
+		<div class="absolute right-4 top-4 flex items-center gap-1">
+			<LanguageSwitcher />
+			<ThemeToggle />
+		</div>
+
+		<div class="mx-auto w-full max-w-sm">
+			<div class="mb-8 flex items-center gap-2">
+				<span class="grid size-9 place-items-center rounded-lg bg-accent font-bold text-accent-foreground">
+					F
+				</span>
+				<span class="text-lg font-semibold">{m.app_name()}</span>
 			</div>
-			<p class="mt-1 text-sm text-foreground-muted">{m.login_subtitle()}</p>
-		</CardHeader>
-		<CardContent>
-			<form class="flex flex-col gap-4" {onsubmit}>
+
+			<h1 class="text-2xl font-semibold tracking-tight">{m.login_welcome()}</h1>
+			<p class="mt-1.5 text-sm text-foreground-muted">{m.login_subtitle()}</p>
+
+			<form class="mt-8 flex flex-col gap-4" {onsubmit}>
 				<div class="flex flex-col gap-1.5">
 					<label for="username" class="text-sm font-medium">
 						{m.login_username()}
@@ -100,6 +96,9 @@ async function onsubmit(event: SubmitEvent) {
 
 				<p class="text-center text-xs text-foreground-muted">{m.login_hint()}</p>
 			</form>
-		</CardContent>
-	</Card>
+		</div>
+	</div>
+
+	<!-- Right: decorative animated scene (placeholder until three.js lands). -->
+	<LoginArt class="hidden lg:block" />
 </div>
