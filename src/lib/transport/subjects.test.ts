@@ -9,14 +9,10 @@ describe("serialSubjects", () => {
 		});
 	});
 
-	it.each([
-		".",
-		"a.b",
-		"node id",
-		"node*",
-		"node>",
-		"",
-	])("rejects nodeId %o that is not a valid NATS token", (nodeId) => {
-		expect(() => serialSubjects(nodeId)).toThrow(/invalid nodeId/);
-	});
+	it.each([".", "a.b", "node id", "node*", "node>", ""])(
+		"rejects nodeId %o that is not a valid NATS token",
+		(nodeId) => {
+			expect(() => serialSubjects(nodeId)).toThrow(/invalid nodeId/);
+		},
+	);
 });

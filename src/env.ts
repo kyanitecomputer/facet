@@ -14,7 +14,7 @@
  * additional validation dependency.
  */
 
-import { defineEnvVars } from "@sveltejs/kit/hooks";
+import { defineEnvVars } from "@sveltejs/kit/env";
 
 // Phantom `types` carriers let SvelteKit infer the env var's output type from
 // the schema (Standard Schema's `InferOutput` reads `~standard.types.output`).

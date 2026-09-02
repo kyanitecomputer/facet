@@ -14,11 +14,11 @@ all npm packages live under `devDependencies`.
 
 | Area | Technology | Version | Why |
 | --- | --- | --- | --- |
-| Framework | [SvelteKit](https://svelte.dev/docs/kit) | 2.66.0 | App framework, routing, build orchestration |
-| | [Svelte 5](https://svelte.dev) (runes) | 5.56.3 | Reactive UI; compiler-based, tiny runtime |
+| Framework | [SvelteKit](https://svelte.dev/docs/kit) | 2.70.3 | App framework, routing, build orchestration |
+| | [Svelte 5](https://svelte.dev) (runes) | 5.56.9 | Reactive UI; compiler-based, tiny runtime |
 | | [`@sveltejs/adapter-static`](https://svelte.dev/docs/kit/adapter-static) | 3.0.10 | SPA output (`fallback: index.html`), no server |
 | Build | [Vite](https://vite.dev) | 8.0.16 | Dev server + bundler |
-| Styling | [Tailwind CSS v4](https://tailwindcss.com) | 4.3.1 | Utility CSS via `@tailwindcss/vite`; hand-rolled shell |
+| Styling | [Tailwind CSS v4](https://tailwindcss.com) | 4.3.3 | Utility CSS via `@tailwindcss/vite`; hand-rolled shell |
 | Animation | [anime.js v4](https://animejs.com) | 4.4.1 | Lightweight imperative animations |
 | i18n | [Paraglide JS](https://paraglidejs.com/sveltekit) (inlang) | 2.20.0 | Compiler-based, tree-shakable i18n (en/de/zh/ja) |
 | Backend comms | [`@nats-io/nats-core`](https://github.com/nats-io/nats.js) | 3.4.0 | NATS over WebSocket |
@@ -26,8 +26,8 @@ all npm packages live under `devDependencies`.
 | Observability | [OpenTelemetry Web SDK](https://opentelemetry.io/docs/languages/js/) | 2.8.0 / 0.219.0 | Optional OTLP/HTTP browser tracing |
 | Validation | [zod](https://zod.dev) | 4.4.3 | Runtime validation of untrusted payloads |
 | Desktop | [Tauri v2](https://tauri.app) | 2.11 | Native shell wrapping the same SPA (`src-tauri/`) |
-| Lint/format | [Biome](https://biomejs.dev) | 2.5.0 | Single tool for lint + format (incl. Svelte) |
-| Unit tests | [Vitest](https://vitest.dev) | 4.1.9 | Node + browser (Playwright provider) projects |
+| Lint/format | [Biome](https://biomejs.dev) | 2.5.9 | Single tool for lint + format (incl. Svelte) |
+| Unit tests | [Vitest](https://vitest.dev) | 4.1.11 | Node + browser (Playwright provider) projects |
 | E2E tests | [Playwright](https://playwright.dev) | 1.61.0 | End-to-end browser tests |
 | Types | [TypeScript](https://www.typescriptlang.org) | 6.0.3 | Strict type checking via `svelte-check` |
 
