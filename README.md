@@ -71,18 +71,30 @@ src/
   hooks.ts             Locale-aware URL rerouting (Paraglide)
   lib/
     nats.svelte.ts     Reactive NATS connection manager
-    nav.ts             App-shell navigation model
+    connection.ts      Env-driven transport/auth wiring (real vs. mock)
+    transport/         Typed transport port + NATS and ConnectRPC adapters
+    proto/             protovalidate validator for decoded payloads
+    auth/              In-memory session state + mock authenticator
+    data/              Reactive domain state (fabric, switch, settings, …)
+    mock/              In-process mock backend + scenarios
     telemetry/otel.ts  Optional OpenTelemetry browser tracing
+    theme.svelte.ts    Light/dark theme store
+    i18n.svelte.ts     Reactive locale switching
+    nav.ts             App-shell navigation model
     tauri.ts           Tauri runtime detection seam
-    components/        Hand-rolled shell components
-  routes/              App shell + skeleton pages (overview, nodes, settings)
+    components/        Hand-rolled shell + UI components
+  routes/              App shell + pages (overview, nodes, remote,
+                       monitoring, logs, settings, login)
 messages/              Paraglide translation catalogues
 e2e/                   Playwright tests
 src-tauri/             Tauri v2 desktop shell (Rust)
 ```
 
-> Authentication (WebAuthn) and Protobuf message schemas are intentionally out
-> of scope for this scaffold and arrive in later steps.
+> Backend data flows over NATS/ConnectRPC as protobuf (`@kyanite/schema`),
+> validated with protovalidate; an in-process mock backend (`PUBLIC_USE_MOCK`)
+> exercises the same wiring without a live backend. Authentication is a single
+> in-memory session today (mock `admin`/`admin`); WebAuthn/OIDC login flows and
+> the real backend responders arrive in later steps.
 
 ## Contributing
 

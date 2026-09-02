@@ -24,7 +24,8 @@ all npm packages live under `devDependencies`.
 | Backend comms | [`@nats-io/nats-core`](https://github.com/nats-io/nats.js) | 3.4.0 | NATS over WebSocket |
 | | [`@nats-io/jetstream`](https://github.com/nats-io/nats.js) | 3.4.0 | JetStream client seam |
 | Observability | [OpenTelemetry Web SDK](https://opentelemetry.io/docs/languages/js/) | 2.10.0 / 0.221.0 | Optional OTLP/HTTP browser tracing |
-| Validation | [zod](https://zod.dev) | 4.4.3 | Runtime validation of untrusted payloads |
+| Wire format | [`@bufbuild/protobuf`](https://github.com/bufbuild/protobuf-es) | 2.14.0 | Single wire format for all backend data |
+| Validation | [`@bufbuild/protovalidate`](https://github.com/bufbuild/protovalidate-es) | 1.2.0 | Runtime `buf.validate` checks on decoded payloads |
 | Desktop | [Tauri v2](https://tauri.app) | 2.11 | Native shell wrapping the same SPA (`src-tauri/`) |
 | Lint/format | [Biome](https://biomejs.dev) | 2.5.9 | Single tool for lint + format (incl. Svelte) |
 | Unit tests | [Vitest](https://vitest.dev) | 4.1.11 | Node + browser (Playwright provider) projects |
@@ -53,9 +54,15 @@ layout.
 ### Backend communication
 
 `src/lib/nats.svelte.ts` is a reactive (Svelte 5 `$state`) NATS WebSocket
-manager exposing connection status and a capped message buffer. Authentication
-(WebAuthn-derived tokens) and Protobuf decoding are deferred to later steps;
-`jetstreamClient()` provides the seam.
+manager exposing connection status and a capped message buffer. Both transports
+sit behind a single typed port (`src/lib/transport/`) with a NATS adapter and a
+ConnectRPC adapter; `jetstreamClient()` is the JetStream seam. All backend
+payloads are protobuf, decoded against the `@kyanite/schema` bindings and
+validated with protovalidate before the UI trusts them. An in-process mock
+transport (`src/lib/mock/`, enabled via `PUBLIC_USE_MOCK`) serves scenarios for
+dev/test/CI without a live backend. Authentication is a single in-memory session
+(Connect-based bearer token; see `src/lib/auth/`); WebAuthn/OIDC login flows are
+still to come.
 
 ### Observability
 
@@ -66,9 +73,10 @@ spans can join the backend's OTLP traces — UI click → fetch → NATS → har
 
 ### Validation
 
-`src/lib/schemas.ts` validates untrusted data at the boundary with zod
-(e.g. `parseNodeSummary`). Decoded backend payloads are checked before the rest
-of the UI consumes them.
+`src/lib/proto/validate.ts` validates untrusted data at the boundary with
+protovalidate: decoded protobuf messages are checked against their `buf.validate`
+constraints (a lazily-created, reused `Validator`) before the rest of the UI
+consumes them. There are no ad-hoc JSON schemas — protobuf is the only contract.
 
 ### Configuration
 
