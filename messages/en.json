@@ -12,6 +12,7 @@
 	"status_disconnected": "Disconnected",
 	"status_error": "Error",
 	"login_title": "Sign in",
+	"login_welcome": "Welcome back",
 	"login_subtitle": "Sign in to the Kyanite control plane.",
 	"login_username": "Username",
 	"login_password": "Password",

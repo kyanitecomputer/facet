@@ -12,6 +12,7 @@
 	"status_disconnected": "切断",
 	"status_error": "エラー",
 	"login_title": "サインイン",
+	"login_welcome": "おかえりなさい",
 	"login_subtitle": "Kyanite コントロールプレーンにサインインします。",
 	"login_username": "ユーザー名",
 	"login_password": "パスワード",

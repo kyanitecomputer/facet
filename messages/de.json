@@ -12,6 +12,7 @@
 	"status_disconnected": "Getrennt",
 	"status_error": "Fehler",
 	"login_title": "Anmelden",
+	"login_welcome": "Willkommen zurück",
 	"login_subtitle": "Bei der Kyanite-Steuerungsebene anmelden.",
 	"login_username": "Benutzername",
 	"login_password": "Passwort",
