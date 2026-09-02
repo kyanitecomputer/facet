@@ -3,7 +3,7 @@ import { render } from "vitest-browser-svelte";
 import PageHeader from "./PageHeader.svelte";
 
 test("renders the title and optional subtitle", async () => {
-	const screen = render(PageHeader, {
+	const screen = await render(PageHeader, {
 		title: "Overview",
 		subtitle: "Monitor everything",
 	});
@@ -17,7 +17,7 @@ test("renders the title and optional subtitle", async () => {
 });
 
 test("omits the subtitle when not provided", async () => {
-	const screen = render(PageHeader, { title: "Nodes" });
+	const screen = await render(PageHeader, { title: "Nodes" });
 
 	await expect
 		.element(screen.getByRole("heading", { name: "Nodes" }))
