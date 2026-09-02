@@ -19,8 +19,8 @@ all npm packages live under `devDependencies`.
 | | [`@sveltejs/adapter-static`](https://svelte.dev/docs/kit/adapter-static) | 3.0.10 | SPA output (`fallback: index.html`), no server |
 | Build | [Vite](https://vite.dev) | 8.0.16 | Dev server + bundler |
 | Styling | [Tailwind CSS v4](https://tailwindcss.com) | 4.3.3 | Utility CSS via `@tailwindcss/vite`; hand-rolled shell |
-| Animation | [anime.js v4](https://animejs.com) | 4.4.1 | Lightweight imperative animations |
-| i18n | [Paraglide JS](https://paraglidejs.com/sveltekit) (inlang) | 2.20.0 | Compiler-based, tree-shakable i18n (en/de/zh/ja) |
+| Animation | [anime.js v4](https://animejs.com) | 4.5.0 | Lightweight imperative animations |
+| i18n | [Paraglide JS](https://paraglidejs.com/sveltekit) (inlang) | 2.24.1 | Compiler-based, tree-shakable i18n (en/de/zh/ja) |
 | Backend comms | [`@nats-io/nats-core`](https://github.com/nats-io/nats.js) | 3.4.0 | NATS over WebSocket |
 | | [`@nats-io/jetstream`](https://github.com/nats-io/nats.js) | 3.4.0 | JetStream client seam |
 | Observability | [OpenTelemetry Web SDK](https://opentelemetry.io/docs/languages/js/) | 2.8.0 / 0.219.0 | Optional OTLP/HTTP browser tracing |
