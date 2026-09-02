@@ -28,7 +28,7 @@ all npm packages live under `devDependencies`.
 | Desktop | [Tauri v2](https://tauri.app) | 2.11 | Native shell wrapping the same SPA (`src-tauri/`) |
 | Lint/format | [Biome](https://biomejs.dev) | 2.5.9 | Single tool for lint + format (incl. Svelte) |
 | Unit tests | [Vitest](https://vitest.dev) | 4.1.11 | Node + browser (Playwright provider) projects |
-| E2E tests | [Playwright](https://playwright.dev) | 1.61.0 | End-to-end browser tests |
+| E2E tests | [Playwright](https://playwright.dev) | 1.62.1 | End-to-end browser tests |
 | Types | [TypeScript](https://www.typescriptlang.org) | 6.0.3 | Strict type checking via `svelte-check` |
 
 ## How the pieces fit
