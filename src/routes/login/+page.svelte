@@ -1,4 +1,5 @@
 <script lang="ts">
+import KeyRound from "@lucide/svelte/icons/key-round";
 import { goto } from "$app/navigation";
 import LanguageSwitcher from "$lib/components/LanguageSwitcher.svelte";
 import LoginArt from "$lib/components/LoginArt.svelte";
@@ -11,6 +12,16 @@ let username = $state("");
 let password = $state("");
 let error = $state<string | null>(null);
 let submitting = $state(false);
+
+/**
+ * Federated sign-in (Google / SAML SSO). The provider buttons are wired but
+ * the control plane does not expose an OAuth/OIDC redirect endpoint yet, so
+ * for now this surfaces an honest "not configured" message. When the backend
+ * lands, this becomes the redirect kick-off (window.location = authorize URL).
+ */
+async function onSso(_provider: "google" | "saml") {
+	error = m.login_sso_unavailable();
+}
 
 async function onsubmit(event: SubmitEvent) {
 	event.preventDefault();
@@ -93,9 +104,31 @@ async function onsubmit(event: SubmitEvent) {
 				<Button type="submit" disabled={submitting}>
 					{m.login_submit()}
 				</Button>
-
-				<p class="text-center text-xs text-foreground-muted">{m.login_hint()}</p>
 			</form>
+
+			<div class="my-6 flex items-center gap-3 text-xs text-foreground-muted">
+				<span class="h-px flex-1 bg-border"></span>
+				{m.login_sso_divider()}
+				<span class="h-px flex-1 bg-border"></span>
+			</div>
+
+			<div class="flex flex-col gap-2">
+				<Button variant="outline" onclick={() => onSso("google")}>
+					<svg class="size-4" viewBox="0 0 24 24" aria-hidden="true">
+						<path fill="#4285F4" d="M23.06 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h6.2a5.3 5.3 0 0 1-2.3 3.48v2.89h3.72c2.18-2 3.44-4.96 3.44-8.38Z"/>
+						<path fill="#34A853" d="M12 24c3.1 0 5.7-1.03 7.6-2.78l-3.72-2.89c-1.03.69-2.35 1.1-3.88 1.1-2.98 0-5.5-2.01-6.4-4.72H1.76v2.98A11.99 11.99 0 0 0 12 24Z"/>
+						<path fill="#FBBC05" d="M5.6 14.71a7.2 7.2 0 0 1 0-4.42V7.31H1.76a12 12 0 0 0 0 10.38l3.84-2.98Z"/>
+						<path fill="#EA4335" d="M12 4.75c1.68 0 3.2.58 4.39 1.72l3.29-3.29C17.7 1.2 15.1 0 12 0A11.99 11.99 0 0 0 1.76 6.31l3.84 2.98C6.5 6.76 9.02 4.75 12 4.75Z"/>
+					</svg>
+					{m.login_sso_google()}
+				</Button>
+				<Button variant="outline" onclick={() => onSso("saml")}>
+					<KeyRound class="size-4" aria-hidden="true" />
+					{m.login_sso_saml()}
+				</Button>
+			</div>
+
+			<p class="mt-6 text-center text-xs text-foreground-muted">{m.login_hint()}</p>
 		</div>
 	</div>
 
