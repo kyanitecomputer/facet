@@ -4,30 +4,33 @@
  * Rendered with three.js's SVGRenderer rather than WebGL: the output is plain
  * vector DOM, needs no large mesh/texture assets, degrades where WebGL is
  * blocked, and lets Vite tree-shake the WebGL renderer out of this lazily
- * imported chunk. The trade-off is no shader effects (bloom, etc.), so any
- * glow is faked with fills later.
+ * imported chunk.
  *
  * This module is only ever reached through a dynamic import behind the
  * `shouldAnimateArt` gate, so `three` never enters the main login bundle.
  *
- * Slice 2 scope: the geometry is now the real thing — a central switch and a
- * ring of satellite nodes, authored as tiny inline SVGs and turned into flat
- * shapes with SVGLoader (no mesh/texture assets). Still a static render; the
- * links and the anime.js-driven traffic land next.
+ * The subject is the Milk-V Vega switch, drawn as a thin 3D wireframe (glowing
+ * line art, à la a router topology diagram) in a deep blue: a chassis with
+ * rack ears and a front panel of SFP/RJ45 ports, tilted to an isometric view.
+ * A larger board sits in the middle with smaller satellite boards around it.
+ * SVGRenderer draws LineBasicMaterial as SVG strokes, so the whole thing is
+ * procedural geometry — still no assets.
+ *
+ * Slice 2 scope: the boards, static. The links between them and the
+ * anime.js-driven packets come next.
  */
 
 import {
-	Box3,
-	DoubleSide,
+	BoxGeometry,
+	BufferGeometry,
+	EdgesGeometry,
+	Float32BufferAttribute,
 	Group,
-	Mesh,
-	MeshBasicMaterial,
-	PerspectiveCamera,
+	LineBasicMaterial,
+	LineSegments,
+	OrthographicCamera,
 	Scene,
-	ShapeGeometry,
-	Vector3,
 } from "three";
-import { SVGLoader } from "three/addons/loaders/SVGLoader.js";
 import { SVGRenderer } from "three/addons/renderers/SVGRenderer.js";
 
 export interface LoginScene {
@@ -35,88 +38,144 @@ export interface LoginScene {
 	dispose(): void;
 }
 
-/**
- * A network switch: a chassis with a row of ports and two status LEDs. Colours
- * are baked into the fills (SVGLoader reads them); the blue family matches the
- * placeholder's neon-on-indigo look. Wiring these to the theme tokens is a
- * later polish step.
- */
-const SWITCH_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 56">
-	<rect x="2" y="10" width="156" height="36" rx="6" fill="#33427a"/>
-	<rect x="16" y="30" width="11" height="11" rx="2" fill="#8aa8ff"/>
-	<rect x="33" y="30" width="11" height="11" rx="2" fill="#8aa8ff"/>
-	<rect x="50" y="30" width="11" height="11" rx="2" fill="#8aa8ff"/>
-	<rect x="67" y="30" width="11" height="11" rx="2" fill="#8aa8ff"/>
-	<rect x="84" y="30" width="11" height="11" rx="2" fill="#8aa8ff"/>
-	<rect x="101" y="30" width="11" height="11" rx="2" fill="#8aa8ff"/>
-	<rect x="118" y="30" width="11" height="11" rx="2" fill="#8aa8ff"/>
-	<rect x="135" y="30" width="11" height="11" rx="2" fill="#8aa8ff"/>
-	<circle cx="20" cy="19" r="3" fill="#9db4ff"/>
-	<circle cx="33" cy="19" r="3" fill="#9db4ff"/>
-</svg>`;
+/** Deep blue wireframe stroke, a touch brighter for the central unit. */
+const SWITCH_COLOR = "#3b63e6";
+const SATELLITE_COLOR = "#2f4bb0";
 
-/** A satellite device: a rounded body with a bright core. */
-const NODE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44">
-	<rect x="6" y="6" width="32" height="32" rx="7" fill="#3c4f8f"/>
-	<circle cx="22" cy="22" r="7" fill="#9db4ff"/>
-</svg>`;
+/** Isometric tilt applied to every board so they read as 3D line art. */
+const ISO_ROT_X = -0.34;
+const ISO_ROT_Y = 0.62;
 
-/** Node placements around the switch, as [x, y] world coordinates. */
-const NODE_POSITIONS: ReadonlyArray<readonly [number, number]> = [
-	[-3.0, 2.0],
-	[3.0, 2.0],
-	[-3.2, -2.0],
-	[3.2, -2.0],
-	[0, 3.2],
-	[0, -3.2],
+/** Board dimensions in local units (wide, shallow, thin — a 1U switch). */
+const BOARD_W = 6;
+const BOARD_H = 1.1;
+const BOARD_D = 3.2;
+
+const CENTRAL_SCALE = 0.62;
+const SATELLITE_SCALE = 0.3;
+
+/** Satellite placements around the switch, as [x, y] world coordinates. */
+const SATELLITE_POSITIONS: ReadonlyArray<readonly [number, number]> = [
+	[-3.3, 2.1],
+	[3.3, 2.1],
+	[-3.4, -2.0],
+	[3.4, -2.0],
+	[0, 3.3],
+	[0, -3.3],
 ];
-
-const SWITCH_WORLD_WIDTH = 4.6;
-const NODE_WORLD_WIDTH = 0.95;
 
 /** Resources to free on teardown. */
 interface Disposables {
-	geometries: ShapeGeometry[];
-	materials: MeshBasicMaterial[];
+	geometries: BufferGeometry[];
+	materials: LineBasicMaterial[];
 }
 
-/**
- * Parse an inline SVG into a flat, origin-centred group of filled shapes,
- * scaled so its width is `worldWidth`. SVG is y-down, so the shapes are
- * flipped to sit upright in three's y-up space.
- */
-function buildArt(
-	svg: string,
-	worldWidth: number,
+/** Push the four edges of an axis-aligned rectangle (on plane z) as segments. */
+function pushRect(
+	out: number[],
+	cx: number,
+	cy: number,
+	w: number,
+	h: number,
+	z: number,
+): void {
+	const x0 = cx - w / 2;
+	const x1 = cx + w / 2;
+	const y0 = cy - h / 2;
+	const y1 = cy + h / 2;
+	const corners = [
+		[x0, y0],
+		[x1, y0],
+		[x1, y1],
+		[x0, y1],
+	];
+	for (let i = 0; i < 4; i++) {
+		const a = corners[i];
+		const b = corners[(i + 1) % 4];
+		out.push(a[0], a[1], z, b[0], b[1], z);
+	}
+}
+
+/** Push a circle outline (on plane z) approximated by `segments` edges. */
+function pushCircle(
+	out: number[],
+	cx: number,
+	cy: number,
+	r: number,
+	z: number,
+	segments = 14,
+): void {
+	for (let i = 0; i < segments; i++) {
+		const t0 = (i / segments) * Math.PI * 2;
+		const t1 = ((i + 1) / segments) * Math.PI * 2;
+		out.push(cx + Math.cos(t0) * r, cy + Math.sin(t0) * r, z);
+		out.push(cx + Math.cos(t1) * r, cy + Math.sin(t1) * r, z);
+	}
+}
+
+/** Edges of a box centred at (cx, cy, cz), tracked for disposal. */
+function boxEdges(
+	cx: number,
+	cy: number,
+	cz: number,
+	w: number,
+	h: number,
+	d: number,
+	material: LineBasicMaterial,
+	disposables: Disposables,
+): LineSegments {
+	const box = new BoxGeometry(w, h, d);
+	const edges = new EdgesGeometry(box);
+	box.dispose();
+	disposables.geometries.push(edges);
+	const segs = new LineSegments(edges, material);
+	segs.position.set(cx, cy, cz);
+	return segs;
+}
+
+/** Build one Vega switch as a wireframe group (untransformed, at the origin). */
+function buildBoard(
+	material: LineBasicMaterial,
 	disposables: Disposables,
 ): Group {
-	const inner = new Group();
-	const { paths } = new SVGLoader().parse(svg);
-	for (const path of paths) {
-		const material = new MeshBasicMaterial({
-			color: path.color,
-			side: DoubleSide,
-		});
-		disposables.materials.push(material);
-		for (const shape of SVGLoader.createShapes(path)) {
-			const geometry = new ShapeGeometry(shape);
-			disposables.geometries.push(geometry);
-			inner.add(new Mesh(geometry, material));
+	const group = new Group();
+
+	// Chassis.
+	group.add(
+		boxEdges(0, 0, 0, BOARD_W, BOARD_H, BOARD_D, material, disposables),
+	);
+
+	// Rack ears: thin plates flanking the front of the chassis.
+	const earX = BOARD_W / 2 + 0.22;
+	const earZ = BOARD_D / 2 - 0.4;
+	group.add(
+		boxEdges(-earX, 0, earZ, 0.4, BOARD_H * 1.5, 0.5, material, disposables),
+	);
+	group.add(
+		boxEdges(earX, 0, earZ, 0.4, BOARD_H * 1.5, 0.5, material, disposables),
+	);
+
+	// Front-panel port outlines, drawn on the front face.
+	const fz = BOARD_D / 2 + 0.002;
+	const front: number[] = [];
+	pushRect(front, -2.45, 0, 0.5, 0.55, fz); // LED block
+	pushRect(front, -1.55, 0, 0.34, 0.62, fz); // SFP 1
+	pushRect(front, -1.14, 0, 0.34, 0.62, fz); // SFP 2
+	const cols = [-0.25, 0.3, 0.85, 1.4];
+	const rows = [0.21, -0.21];
+	for (const cy of rows) {
+		for (const cx of cols) {
+			pushRect(front, cx, cy, 0.42, 0.32, fz); // RJ45
 		}
 	}
-	inner.scale.y = -1;
+	pushCircle(front, 2.35, 0, 0.17, fz); // DC jack
 
-	// Centre the shapes on the origin, then scale the wrapper to world size.
-	const box = new Box3().setFromObject(inner);
-	const size = box.getSize(new Vector3());
-	const center = box.getCenter(new Vector3());
-	inner.position.x -= center.x;
-	inner.position.y -= center.y;
+	const frontGeo = new BufferGeometry();
+	frontGeo.setAttribute("position", new Float32BufferAttribute(front, 3));
+	disposables.geometries.push(frontGeo);
+	group.add(new LineSegments(frontGeo, material));
 
-	const outer = new Group();
-	outer.add(inner);
-	outer.scale.setScalar(worldWidth / (size.x || 1));
-	return outer;
+	return group;
 }
 
 /** Build the scene inside `host` and return a handle that tears it down. */
@@ -126,12 +185,20 @@ export function createLoginScene(host: HTMLElement): LoginScene {
 	let width = host.clientWidth || 1;
 	let height = host.clientHeight || 1;
 
-	const camera = new PerspectiveCamera(45, width / height, 0.1, 100);
-	camera.position.set(0, 0, 10);
+	// Orthographic so every board shows the same isometric angle.
+	const viewSize = 4.4;
+	const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+	camera.position.set(0, 0, 20);
+	const applyCamera = (): void => {
+		const aspect = width / height;
+		camera.left = -viewSize * aspect;
+		camera.right = viewSize * aspect;
+		camera.top = viewSize;
+		camera.bottom = -viewSize;
+		camera.updateProjectionMatrix();
+	};
 
 	const renderer = new SVGRenderer();
-	// Keep document/add order for coplanar shapes so ports paint over the
-	// chassis rather than being z-sorted arbitrarily.
 	renderer.sortObjects = false;
 	renderer.setSize(width, height);
 
@@ -144,14 +211,22 @@ export function createLoginScene(host: HTMLElement): LoginScene {
 
 	const disposables: Disposables = { geometries: [], materials: [] };
 
-	// Nodes first (behind), then the switch on top where they overlap.
-	for (const [x, y] of NODE_POSITIONS) {
-		const node = buildArt(NODE_SVG, NODE_WORLD_WIDTH, disposables);
-		node.position.set(x, y, 0);
-		scene.add(node);
+	const satelliteMaterial = new LineBasicMaterial({ color: SATELLITE_COLOR });
+	const switchMaterial = new LineBasicMaterial({ color: SWITCH_COLOR });
+	disposables.materials.push(satelliteMaterial, switchMaterial);
+
+	// Satellites first (behind), then the central switch on top.
+	for (const [x, y] of SATELLITE_POSITIONS) {
+		const board = buildBoard(satelliteMaterial, disposables);
+		board.rotation.set(ISO_ROT_X, ISO_ROT_Y, 0);
+		board.scale.setScalar(SATELLITE_SCALE);
+		board.position.set(x, y, 0);
+		scene.add(board);
 	}
-	const switchUnit = buildArt(SWITCH_SVG, SWITCH_WORLD_WIDTH, disposables);
-	scene.add(switchUnit);
+	const central = buildBoard(switchMaterial, disposables);
+	central.rotation.set(ISO_ROT_X, ISO_ROT_Y, 0);
+	central.scale.setScalar(CENTRAL_SCALE);
+	scene.add(central);
 
 	const render = (): void => {
 		renderer.render(scene, camera);
@@ -165,14 +240,14 @@ export function createLoginScene(host: HTMLElement): LoginScene {
 		width = host.clientWidth || 1;
 		height = host.clientHeight || 1;
 		renderer.setSize(width, height);
-		camera.aspect = width / height;
-		camera.updateProjectionMatrix();
+		applyCamera();
 		render();
 	};
 
 	const resizeObserver = new ResizeObserver(onResize);
 	resizeObserver.observe(host);
 
+	applyCamera();
 	render();
 
 	return {
