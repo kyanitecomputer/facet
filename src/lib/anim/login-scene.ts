@@ -9,15 +9,14 @@
  * This module is only ever reached through a dynamic import behind the
  * `shouldAnimateArt` gate, so `three` never enters the main login bundle.
  *
- * The subject is the Milk-V Vega switch, drawn as a thin 3D wireframe (glowing
- * line art, à la a router topology diagram) in a deep blue: a chassis with
- * rack ears and a front panel of SFP/RJ45 ports, tilted to an isometric view.
- * A larger board sits in the middle with smaller satellite boards around it.
- * SVGRenderer draws LineBasicMaterial as SVG strokes, so the whole thing is
- * procedural geometry — still no assets.
+ * The subject is a single Milk-V Vega switch, drawn as a thin 3D wireframe
+ * (glowing deep-blue line art) tilted to an isometric view with its front
+ * panel — an LED block, two SFP cages, a two-by-four RJ45 grid, the DC jack,
+ * and flat rack ears — facing the viewer. SVGRenderer draws LineBasicMaterial
+ * as SVG strokes, so the whole thing is procedural geometry with no assets.
  *
- * Slice 2 scope: the boards, static. The links between them and the
- * anime.js-driven packets come next.
+ * Slice scope: the board, static and correctly oriented. Cables plugged into
+ * the ports and the anime.js-driven packets come next.
  */
 
 import {
@@ -38,31 +37,19 @@ export interface LoginScene {
 	dispose(): void;
 }
 
-/** Deep blue wireframe stroke, a touch brighter for the central unit. */
+/** Deep blue wireframe stroke. */
 const SWITCH_COLOR = "#3b63e6";
-const SATELLITE_COLOR = "#2f4bb0";
 
-/** Isometric tilt applied to every board so they read as 3D line art. */
-const ISO_ROT_X = -0.34;
-const ISO_ROT_Y = 0.62;
+/** Isometric tilt: front panel toward the viewer, a little of the top showing. */
+const ISO_ROT_X = 0.3;
+const ISO_ROT_Y = -0.5;
 
 /** Board dimensions in local units (wide, shallow, thin — a 1U switch). */
 const BOARD_W = 6;
-const BOARD_H = 1.1;
-const BOARD_D = 3.2;
+const BOARD_H = 1.15;
+const BOARD_D = 3.0;
 
-const CENTRAL_SCALE = 0.62;
-const SATELLITE_SCALE = 0.3;
-
-/** Satellite placements around the switch, as [x, y] world coordinates. */
-const SATELLITE_POSITIONS: ReadonlyArray<readonly [number, number]> = [
-	[-3.3, 2.1],
-	[3.3, 2.1],
-	[-3.4, -2.0],
-	[3.4, -2.0],
-	[0, 3.3],
-	[0, -3.3],
-];
+const CENTRAL_SCALE = 0.82;
 
 /** Resources to free on teardown. */
 interface Disposables {
@@ -113,26 +100,6 @@ function pushCircle(
 	}
 }
 
-/** Edges of a box centred at (cx, cy, cz), tracked for disposal. */
-function boxEdges(
-	cx: number,
-	cy: number,
-	cz: number,
-	w: number,
-	h: number,
-	d: number,
-	material: LineBasicMaterial,
-	disposables: Disposables,
-): LineSegments {
-	const box = new BoxGeometry(w, h, d);
-	const edges = new EdgesGeometry(box);
-	box.dispose();
-	disposables.geometries.push(edges);
-	const segs = new LineSegments(edges, material);
-	segs.position.set(cx, cy, cz);
-	return segs;
-}
-
 /** Build one Vega switch as a wireframe group (untransformed, at the origin). */
 function buildBoard(
 	material: LineBasicMaterial,
@@ -140,35 +107,46 @@ function buildBoard(
 ): Group {
 	const group = new Group();
 
-	// Chassis.
-	group.add(
-		boxEdges(0, 0, 0, BOARD_W, BOARD_H, BOARD_D, material, disposables),
-	);
+	// Chassis box.
+	const box = new BoxGeometry(BOARD_W, BOARD_H, BOARD_D);
+	const chassis = new EdgesGeometry(box);
+	box.dispose();
+	disposables.geometries.push(chassis);
+	group.add(new LineSegments(chassis, material));
 
-	// Rack ears: thin plates flanking the front of the chassis.
-	const earX = BOARD_W / 2 + 0.22;
-	const earZ = BOARD_D / 2 - 0.4;
-	group.add(
-		boxEdges(-earX, 0, earZ, 0.4, BOARD_H * 1.5, 0.5, material, disposables),
-	);
-	group.add(
-		boxEdges(earX, 0, earZ, 0.4, BOARD_H * 1.5, 0.5, material, disposables),
-	);
-
-	// Front-panel port outlines, drawn on the front face.
+	// Everything else is drawn flat on the front face.
 	const fz = BOARD_D / 2 + 0.002;
 	const front: number[] = [];
-	pushRect(front, -2.45, 0, 0.5, 0.55, fz); // LED block
-	pushRect(front, -1.55, 0, 0.34, 0.62, fz); // SFP 1
-	pushRect(front, -1.14, 0, 0.34, 0.62, fz); // SFP 2
-	const cols = [-0.25, 0.3, 0.85, 1.4];
-	const rows = [0.21, -0.21];
-	for (const cy of rows) {
-		for (const cx of cols) {
-			pushRect(front, cx, cy, 0.42, 0.32, fz); // RJ45
+
+	// Rack ears: flat plates flanking the chassis, taller than it, with slots.
+	const earW = 0.55;
+	const earH = BOARD_H * 1.7;
+	for (const sign of [-1, 1]) {
+		const ex = sign * (BOARD_W / 2 + earW / 2 + 0.04);
+		pushRect(front, ex, 0, earW, earH, fz);
+		for (const sy of [0.34, 0, -0.34]) {
+			pushRect(front, ex, sy * earH, earW * 0.5, 0.1, fz);
 		}
 	}
-	pushCircle(front, 2.35, 0, 0.17, fz); // DC jack
+
+	// LED status block.
+	pushRect(front, -2.3, 0, 0.5, 0.6, fz);
+
+	// Two SFP cages.
+	pushRect(front, -1.5, 0, 0.34, 0.66, fz);
+	pushRect(front, -1.08, 0, 0.34, 0.66, fz);
+
+	// Two-by-four RJ45 grid.
+	const cols = [-0.2, 0.35, 0.9, 1.45];
+	const rows = [0.23, -0.23];
+	for (const cy of rows) {
+		for (const cx of cols) {
+			pushRect(front, cx, cy, 0.44, 0.34, fz);
+		}
+	}
+
+	// DC power jack.
+	pushCircle(front, 2.3, 0, 0.18, fz);
 
 	const frontGeo = new BufferGeometry();
 	frontGeo.setAttribute("position", new Float32BufferAttribute(front, 3));
@@ -185,8 +163,8 @@ export function createLoginScene(host: HTMLElement): LoginScene {
 	let width = host.clientWidth || 1;
 	let height = host.clientHeight || 1;
 
-	// Orthographic so every board shows the same isometric angle.
-	const viewSize = 4.4;
+	// Orthographic so the board keeps a clean isometric angle.
+	const viewSize = 3.6;
 	const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
 	camera.position.set(0, 0, 20);
 	const applyCamera = (): void => {
@@ -211,22 +189,13 @@ export function createLoginScene(host: HTMLElement): LoginScene {
 
 	const disposables: Disposables = { geometries: [], materials: [] };
 
-	const satelliteMaterial = new LineBasicMaterial({ color: SATELLITE_COLOR });
-	const switchMaterial = new LineBasicMaterial({ color: SWITCH_COLOR });
-	disposables.materials.push(satelliteMaterial, switchMaterial);
+	const material = new LineBasicMaterial({ color: SWITCH_COLOR });
+	disposables.materials.push(material);
 
-	// Satellites first (behind), then the central switch on top.
-	for (const [x, y] of SATELLITE_POSITIONS) {
-		const board = buildBoard(satelliteMaterial, disposables);
-		board.rotation.set(ISO_ROT_X, ISO_ROT_Y, 0);
-		board.scale.setScalar(SATELLITE_SCALE);
-		board.position.set(x, y, 0);
-		scene.add(board);
-	}
-	const central = buildBoard(switchMaterial, disposables);
-	central.rotation.set(ISO_ROT_X, ISO_ROT_Y, 0);
-	central.scale.setScalar(CENTRAL_SCALE);
-	scene.add(central);
+	const board = buildBoard(material, disposables);
+	board.rotation.set(ISO_ROT_X, ISO_ROT_Y, 0);
+	board.scale.setScalar(CENTRAL_SCALE);
+	scene.add(board);
 
 	const render = (): void => {
 		renderer.render(scene, camera);
