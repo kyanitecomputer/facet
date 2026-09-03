@@ -2,6 +2,7 @@
 import { goto } from "$app/navigation";
 import { page } from "$app/state";
 import { isAuthenticated } from "$lib/auth/auth.svelte";
+import { brand } from "$lib/brand";
 import Sidebar from "$lib/components/Sidebar.svelte";
 import { restoreSession } from "$lib/connection";
 // Side-effect import: installs the reactive, no-reload locale override before
@@ -46,6 +47,10 @@ $effect(() => {
 	}
 });
 </script>
+
+<svelte:head>
+	<link rel="icon" href={brand.favicon} />
+</svelte:head>
 
 {#if booting}
 	<div class="grid h-screen w-screen place-items-center bg-surface-muted"></div>
