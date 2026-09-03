@@ -1,5 +1,6 @@
 <script lang="ts">
 import { goto } from "$app/navigation";
+import { brand } from "$lib/brand";
 import LanguageSwitcher from "$lib/components/LanguageSwitcher.svelte";
 import LoginArt from "$lib/components/LoginArt.svelte";
 import ThemeToggle from "$lib/components/ThemeToggle.svelte";
@@ -57,11 +58,9 @@ async function onsubmit(event: SubmitEvent) {
 		</div>
 
 		<div class="mx-auto w-full max-w-sm">
-			<div class="mb-8 flex items-center gap-2">
-				<span class="grid size-9 place-items-center rounded-lg bg-accent font-bold text-accent-foreground">
-					F
-				</span>
-				<span class="text-lg font-semibold">{m.app_name()}</span>
+			<div class="mb-8 flex items-center gap-2.5">
+				<img src={brand.logo} alt="" class="h-9 w-auto" />
+				<span class="text-lg font-semibold">{brand.name}</span>
 			</div>
 
 			<h1 class="text-2xl font-semibold tracking-tight">{m.login_welcome()}</h1>

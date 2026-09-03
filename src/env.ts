@@ -108,4 +108,11 @@ export const variables = defineEnvVars({
 			"Mock scenario name when PUBLIC_USE_MOCK is on (e.g. rack-mixed, single-bmc).",
 		schema: stringDefault("rack-mixed"),
 	},
+	/** Which board this build controls, driving product branding (logo, name). */
+	PUBLIC_BOARD_TARGET: {
+		public: true,
+		static: true,
+		description: "Board this build targets, for branding: 'vein' or 'cairn'.",
+		schema: stringDefault("vein"),
+	},
 });
