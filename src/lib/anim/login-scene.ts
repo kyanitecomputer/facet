@@ -19,6 +19,10 @@
  * the ports and the anime.js-driven packets come next.
  */
 
+import { animate } from "animejs";
+// Registers anime.js's official three.js target adapter so animate() can drive
+// Object3D position (x/y/z) and material opacity directly.
+import "animejs/adapters/three";
 import {
 	BoxGeometry,
 	BufferGeometry,
@@ -39,6 +43,9 @@ export interface LoginScene {
 
 /** Deep blue wireframe stroke. */
 const SWITCH_COLOR = "#3b63e6";
+/** Cable stroke (a touch lighter than the chassis) and the moving packet. */
+const CABLE_COLOR = "#5478ee";
+const PACKET_COLOR = "#d6e4ff";
 
 /** Isometric tilt: front panel toward the viewer, a little of the top showing. */
 const ISO_ROT_X = 0.3;
@@ -51,11 +58,33 @@ const BOARD_D = 3.0;
 
 const CENTRAL_SCALE = 0.82;
 
+/** RJ45 grid layout on the front face, reused by the board and the cables. */
+const RJ45_COLS = [-0.2, 0.35, 0.9, 1.45];
+const RJ45_ROWS = [0.23, -0.23];
+
+/** Ports the cables plug into: the whole bottom row plus the top outer pair. */
+const CABLE_PORTS: ReadonlyArray<readonly [number, number]> = [
+	[RJ45_COLS[0], RJ45_ROWS[1]],
+	[RJ45_COLS[1], RJ45_ROWS[1]],
+	[RJ45_COLS[2], RJ45_ROWS[1]],
+	[RJ45_COLS[3], RJ45_ROWS[1]],
+	[RJ45_COLS[0], RJ45_ROWS[0]],
+	[RJ45_COLS[3], RJ45_ROWS[0]],
+];
+
+/** Points sampled along each cable, and opacity bands used to fade them out. */
+const CABLE_SAMPLES = 14;
+const FADE_BANDS = 6;
+const CABLE_NEAR_OPACITY = 0.5;
+const CABLE_FAR_OPACITY = 0.04;
+
 /** Resources to free on teardown. */
 interface Disposables {
 	geometries: BufferGeometry[];
 	materials: LineBasicMaterial[];
 }
+
+type Point = { x: number; y: number; z: number };
 
 /** Push the four edges of an axis-aligned rectangle (on plane z) as segments. */
 function pushRect(
@@ -137,10 +166,8 @@ function buildBoard(
 	pushRect(front, -1.08, 0, 0.34, 0.66, fz);
 
 	// Two-by-four RJ45 grid.
-	const cols = [-0.2, 0.35, 0.9, 1.45];
-	const rows = [0.23, -0.23];
-	for (const cy of rows) {
-		for (const cx of cols) {
+	for (const cy of RJ45_ROWS) {
+		for (const cx of RJ45_COLS) {
 			pushRect(front, cx, cy, 0.44, 0.34, fz);
 		}
 	}
@@ -154,6 +181,78 @@ function buildBoard(
 	group.add(new LineSegments(frontGeo, material));
 
 	return group;
+}
+
+/** Sample a quadratic Bézier from p0 to p2 (control p1) into `count` points. */
+function quadPoints(p0: Point, p1: Point, p2: Point, count: number): Point[] {
+	const points: Point[] = [];
+	for (let i = 0; i < count; i++) {
+		const t = i / (count - 1);
+		const u = 1 - t;
+		points.push({
+			x: u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x,
+			y: u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y,
+			z: u * u * p0.z + 2 * u * t * p1.z + t * t * p2.z,
+		});
+	}
+	return points;
+}
+
+/**
+ * Route a cable out of each port: straight off the front face, then curving
+ * outward (ports fan apart) and drifting down toward the viewer.
+ */
+function routeCables(): Point[][] {
+	const z0 = BOARD_D / 2;
+	return CABLE_PORTS.map(([px, py]) => {
+		const p0 = { x: px, y: py, z: z0 };
+		const p1 = { x: px * 1.3, y: py * 1.2, z: z0 + 1.3 };
+		const p2 = { x: px * 2.6, y: py * 1.7 - 1.0, z: z0 + 2.9 };
+		return quadPoints(p0, p1, p2, CABLE_SAMPLES);
+	});
+}
+
+/**
+ * Add the cables to `group` as fade bands: each cable's segments go into one of
+ * a fixed number of LineSegments whose opacity steps down from the port to the
+ * far end, so the cables dissolve into the background. Returns the sampled
+ * cable points for the packets to follow.
+ */
+function buildCables(
+	group: Group,
+	cables: Point[][],
+	disposables: Disposables,
+): void {
+	const bands: number[][] = Array.from({ length: FADE_BANDS }, () => []);
+	for (const points of cables) {
+		const segments = points.length - 1;
+		for (let i = 0; i < segments; i++) {
+			const band = Math.min(
+				FADE_BANDS - 1,
+				Math.floor((i / segments) * FADE_BANDS),
+			);
+			const a = points[i];
+			const b = points[i + 1];
+			bands[band].push(a.x, a.y, a.z, b.x, b.y, b.z);
+		}
+	}
+	for (let band = 0; band < FADE_BANDS; band++) {
+		if (bands[band].length === 0) continue;
+		const geometry = new BufferGeometry();
+		geometry.setAttribute(
+			"position",
+			new Float32BufferAttribute(bands[band], 3),
+		);
+		disposables.geometries.push(geometry);
+		const t = band / (FADE_BANDS - 1);
+		const material = new LineBasicMaterial({
+			color: CABLE_COLOR,
+			opacity:
+				CABLE_NEAR_OPACITY + (CABLE_FAR_OPACITY - CABLE_NEAR_OPACITY) * t,
+		});
+		disposables.materials.push(material);
+		group.add(new LineSegments(geometry, material));
+	}
 }
 
 /** Build the scene inside `host` and return a handle that tears it down. */
@@ -197,6 +296,10 @@ export function createLoginScene(host: HTMLElement): LoginScene {
 	board.scale.setScalar(CENTRAL_SCALE);
 	scene.add(board);
 
+	// Cables (faded) plugged into the ports, and the sampled paths for packets.
+	const cables = routeCables();
+	buildCables(board, cables, disposables);
+
 	const render = (): void => {
 		renderer.render(scene, camera);
 		// SVGRenderer repaints an opaque backdrop on its element every render;
@@ -204,6 +307,54 @@ export function createLoginScene(host: HTMLElement): LoginScene {
 		// through behind the scene.
 		svg.style.backgroundColor = "transparent";
 	};
+
+	// A small bright square that rides each cable as a "packet". The anime.js
+	// three adapter drives position (x/y/z) and material opacity directly, so a
+	// pulse leaves the port and fades out as it travels down the cable.
+	const packetGeo = new BufferGeometry();
+	const packetVerts: number[] = [];
+	pushRect(packetVerts, 0, 0, 0.14, 0.14, 0);
+	packetGeo.setAttribute(
+		"position",
+		new Float32BufferAttribute(packetVerts, 3),
+	);
+	disposables.geometries.push(packetGeo);
+
+	const animations = cables.map((points, i) => {
+		const packetMaterial = new LineBasicMaterial({
+			color: PACKET_COLOR,
+			linewidth: 2.5,
+		});
+		disposables.materials.push(packetMaterial);
+		const packet = new LineSegments(packetGeo, packetMaterial);
+		packet.position.set(points[0].x, points[0].y, points[0].z);
+		board.add(packet);
+		return animate(packet, {
+			x: points.slice(1).map((p) => p.x),
+			y: points.slice(1).map((p) => p.y),
+			z: points.slice(1).map((p) => p.z),
+			opacity: [1, 1, 0],
+			duration: 2400 + i * 140,
+			delay: i * 260,
+			ease: "linear",
+			loop: true,
+		});
+	});
+
+	// One driver ticks the render once per frame, after the packets update.
+	const driver = animate(
+		{ v: 0 },
+		{ v: 1, duration: 1000, ease: "linear", loop: true, onUpdate: render },
+	);
+	animations.push(driver);
+
+	const onVisibility = (): void => {
+		for (const a of animations) {
+			if (document.hidden) a.pause();
+			else a.resume();
+		}
+	};
+	document.addEventListener("visibilitychange", onVisibility);
 
 	const onResize = (): void => {
 		width = host.clientWidth || 1;
@@ -221,6 +372,8 @@ export function createLoginScene(host: HTMLElement): LoginScene {
 
 	return {
 		dispose(): void {
+			document.removeEventListener("visibilitychange", onVisibility);
+			for (const a of animations) a.cancel();
 			resizeObserver.disconnect();
 			svg.remove();
 			for (const g of disposables.geometries) g.dispose();
