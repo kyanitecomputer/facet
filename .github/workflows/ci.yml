@@ -29,6 +29,10 @@ jobs:
         with:
           node-version: 22
 
+      # package.json takes @kyanite/schema from ../schema/gen/ts.
+      - name: Fetch the schema package
+        run: git clone -q --depth 1 https://github.com/kyanitecomputer/schema.git ../schema
+
       - name: Enable Corepack (pnpm)
         run: corepack enable
 
