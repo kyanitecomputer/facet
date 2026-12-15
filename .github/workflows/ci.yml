@@ -1,9 +1,8 @@
 # Facet CI.
 #
 # Security notes (see the github-actions best-practice skill):
-#   - actions/checkout is pinned to a full commit SHA.
-#   - Remaining actions are tag-pinned; Dependabot (.github/dependabot.yml) keeps
-#     them current. TODO: re-pin actions/setup-node and actions/cache to SHAs.
+#   - Actions are pinned to full commit SHAs; Dependabot
+#     (.github/dependabot.yml) keeps them current.
 #   - Default token permissions are read-only.
 name: CI
 
@@ -31,9 +30,7 @@ jobs:
           node-version: 22
 
       - name: Enable Corepack (pnpm)
-        run: |
-          corepack enable
-          pnpm config set store-dir ~/.pnpm-store --global
+        run: corepack enable
 
       - uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
         with:
@@ -42,7 +39,7 @@ jobs:
           restore-keys: ${{ runner.os }}-pnpm-
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --store-dir ~/.pnpm-store
 
       - name: Lint & format (Biome)
         run: pnpm lint
