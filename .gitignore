@@ -32,3 +32,6 @@ project.inlang/cache/
 # Third-party reference checkouts (read-only; never vendored or committed).
 # Populate with scripts/clone-references.sh.
 /3rdparty/
+
+# SBOMs written by scripts/sbom.ts
+/sbom/
