@@ -222,5 +222,7 @@
 	"power_state_off": "Aus",
 	"power_state_paused": "Pausiert",
 	"power_state_transition": "Wechselt",
-	"power_state_unknown": "Unbekannt"
+	"power_state_unknown": "Unbekannt",
+	"login_session_expired": "Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.",
+	"login_logout_unconfirmed": "Das Gerät hat die Abmeldung nicht bestätigt. Ihre Sitzung ist möglicherweise noch offen."
 }

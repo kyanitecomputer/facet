@@ -36,6 +36,7 @@ import {
 } from "@kyanite/schema/schema/v1/settings_pb";
 import { getTransport } from "#lib/nats.svelte.ts";
 import type { TransportPort } from "#lib/transport/port.ts";
+import { SessionEndedError } from "#lib/transport/session-transport.ts";
 import { requestSubjects } from "#lib/transport/subjects.ts";
 
 let settings = $state<SystemSettings | null>(null);
@@ -75,6 +76,7 @@ export async function loadSettings(
 			fromBinary(GetSettingsResponseSchema, replyBytes).settings ?? null;
 		settingsError = null;
 	} catch (err) {
+		if (err instanceof SessionEndedError) return;
 		settingsError = err instanceof Error ? err.message : String(err);
 	}
 }
@@ -152,6 +154,7 @@ export async function loadUsers(
 		users = fromBinary(ListUsersResponseSchema, replyBytes).users;
 		settingsError = null;
 	} catch (err) {
+		if (err instanceof SessionEndedError) return;
 		settingsError = err instanceof Error ? err.message : String(err);
 	}
 }
@@ -211,4 +214,11 @@ export async function setUserRole(
 	);
 	fromBinary(SetUserRoleResponseSchema, replyBytes);
 	await loadUsers(transport);
+}
+
+/** Forget the settings and the user list. */
+export function clearSettings(): void {
+	settings = null;
+	users = [];
+	settingsError = null;
 }

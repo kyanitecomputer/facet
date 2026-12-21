@@ -32,7 +32,8 @@ const TOKEN_TTL_MS = 5 * 60 * 1000;
 // and logout clears it.
 const SESSION_COOKIE = "facet-mock-session";
 
-function hasSessionCookie(): boolean {
+/** Whether the mock session cookie is present (the mock data backend checks it too). */
+export function hasSessionCookie(): boolean {
 	return (
 		typeof document !== "undefined" &&
 		document.cookie.split("; ").some((c) => c.startsWith(`${SESSION_COOKIE}=`))

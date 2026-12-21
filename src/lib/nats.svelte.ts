@@ -1,21 +1,15 @@
 /**
- * nats.svelte.ts — reactive NATS WebSocket connection manager.
+ * nats.svelte.ts — reactive connection manager.
  *
- * Backend communication for Facet runs over a NATS WebSocket connection. This
- * module exposes a small reactive surface built on Svelte 5 `$state` runes:
- * connection status and a capped live message buffer.
- *
- * This is a skeleton: it connects with an optional token. Authentication
- * (WebAuthn-derived tokens) and Protobuf/JetStream consumer wiring land in
- * later steps — `jetstream()` is exposed now so those steps have a seam.
+ * Holds the transport port of the current session and its status: a NATS
+ * WebSocket connection, a port that needs no connection of its own, or both.
  */
 
-import { type JetStreamClient, jetstream } from "@nats-io/jetstream";
-import { type Msg, type NatsConnection, wsconnect } from "@nats-io/nats-core";
+import { type NatsConnection, wsconnect } from "@nats-io/nats-core";
 import { NatsTransport } from "./transport/nats-transport";
 import type { TransportPort } from "./transport/port";
-
-const MAX_MESSAGES = 500;
+import { SessionTransport } from "./transport/session-transport";
+import { SplitTransport } from "./transport/split-transport";
 
 export type ConnectionStatus =
 	| "disconnected"
@@ -23,28 +17,23 @@ export type ConnectionStatus =
 	| "connected"
 	| "error";
 
-export interface NatsMessage {
-	id: number;
-	subject: string;
-	/** UTF-8 decoded payload, truncated; hex fallback for binary data. */
-	data: string;
-	timestamp: Date;
-	size: number;
-}
-
 export interface ConnectOptions {
 	/** WebSocket URL, e.g. `wss://bmc.local:443`. */
 	url: string;
 	/** Optional short-lived auth token. Omitted until auth lands. */
 	token?: string;
+	/**
+	 * Serve request/reply from this port instead of NATS (the embedded topology:
+	 * unary over Connect, streams over NATS). Unset: NATS carries everything.
+	 */
+	requests?: TransportPort;
 }
 
 let status = $state<ConnectionStatus>("disconnected");
-let messages = $state<NatsMessage[]>([]);
-let seq = 0;
-let nc: NatsConnection | null = null;
-let transport: TransportPort | null = null;
+let transport = $state.raw<TransportPort | null>(null);
 let mockScenarioName = $state<string | null>(null);
+let nc: NatsConnection | null = null;
+let connections = 0;
 
 export function getStatus(): ConnectionStatus {
 	return status;
@@ -55,99 +44,100 @@ export function getMockScenarioName(): string | null {
 	return mockScenarioName;
 }
 
-/** The active transport port (NATS adapter), or null when disconnected. */
+/** The active transport port, or null when disconnected. */
 export function getTransport(): TransportPort | null {
 	return transport;
-}
-
-export function getMessages(): NatsMessage[] {
-	return messages;
-}
-
-export function clearMessages(): void {
-	messages = [];
 }
 
 export function isConnected(): boolean {
 	return status === "connected";
 }
 
-/** Connect to the NATS WebSocket endpoint, replacing any existing connection. */
-export async function connect(options: ConnectOptions): Promise<void> {
-	if (nc) {
-		await disconnect();
-	}
+/** Returns a function that tells whether `disconnect` was called since. */
+export function connectionGuard(): () => boolean {
+	const mine = connections;
+	return () => mine === connections;
+}
 
-	status = "connecting";
+/**
+ * Connect to the NATS WebSocket endpoint. A failure shows in the status, unless
+ * `requests` keeps everything but the streams working.
+ */
+export async function connect({
+	url,
+	token,
+	requests,
+}: ConnectOptions): Promise<void> {
+	const isCurrent = connectionGuard();
+	if (requests) useTransport(requests);
+	else status = "connecting";
+
+	let connection: NatsConnection;
 	try {
-		nc = await wsconnect({
-			servers: options.url,
-			token: options.token,
+		connection = await wsconnect({
+			servers: url,
+			token,
 			maxReconnectAttempts: 5,
 			reconnectTimeWait: 2000,
 			pingInterval: 30_000,
 		});
-		status = "connected";
-		transport = new NatsTransport(nc);
-		watchStatus(nc);
 	} catch (err) {
-		status = "error";
-		nc = null;
-		transport = null;
-		throw err;
+		console.warn("no NATS connection:", err);
+		if (isCurrent() && !requests) status = "error";
+		return;
 	}
+	if (!isCurrent()) {
+		void connection.close();
+		return;
+	}
+	nc = connection;
+	const nats = new NatsTransport(connection);
+	useTransport(requests ? new SplitTransport(requests, nats) : nats);
+	if (!requests) watchStatus(connection, isCurrent);
 }
 
 /**
- * Attach an in-process mock transport (dev/test/CI) — no network. The
- * env-driven decision to use a mock and which scenario lives in
- * `connection.ts`; this keeps `nats.svelte` free of build-time env imports so
- * it stays importable from unit tests.
+ * Attach an already-built transport port that needs no connection of its own
+ * (the Connect adapter: stateless HTTP). The env-driven choice of adapter lives
+ * in `connection.ts`; this keeps `nats.svelte` free of build-time env imports
+ * so it stays importable from unit tests.
  */
+export function useTransport(port: TransportPort): void {
+	transport = new SessionTransport(port, connectionGuard());
+	status = "connected";
+}
+
+/** Attach an in-process mock transport (dev/test/CI) — no network. */
 export function connectMock(
 	mockTransport: TransportPort,
 	scenarioName: string,
 ): void {
-	transport = mockTransport;
+	useTransport(mockTransport);
 	mockScenarioName = scenarioName;
-	status = "connected";
 }
 
-/** Gracefully drain and reset the connection. */
-export async function disconnect(): Promise<void> {
-	if (nc) {
-		try {
-			await nc.drain();
-		} catch {
-			// Ignore drain errors on explicit disconnect.
-		}
-		nc = null;
-	}
+/**
+ * Drop the connection. Takes effect at once: NATS drains in the background, and
+ * nothing that still arrives gets through.
+ */
+export function disconnect(): void {
+	connections++;
+	nc?.drain().catch(() => {
+		// It was closed already.
+	});
+	nc = null;
 	transport = null;
 	mockScenarioName = null;
 	status = "disconnected";
 }
 
-/** Subscribe to a subject and stream messages into the reactive buffer. */
-export function subscribe(subject: string): void {
-	if (!nc) throw new Error("Not connected to NATS");
-	const sub = nc.subscribe(subject);
-	void (async () => {
-		for await (const msg of sub) {
-			appendMessage(msg);
-		}
-	})();
-}
-
-/** Returns a JetStream client over the active connection. */
-export function jetstreamClient(): JetStreamClient {
-	if (!nc) throw new Error("Not connected to NATS");
-	return jetstream(nc);
-}
-
-function watchStatus(connection: NatsConnection): void {
+function watchStatus(
+	connection: NatsConnection,
+	isCurrent: () => boolean,
+): void {
 	void (async () => {
 		for await (const s of connection.status()) {
+			if (!isCurrent()) return;
 			switch (s.type) {
 				case "disconnect":
 				case "error":
@@ -162,28 +152,8 @@ function watchStatus(connection: NatsConnection): void {
 			}
 		}
 	})();
-}
-
-function appendMessage(msg: Msg): void {
-	let data: string;
-	try {
-		data = new TextDecoder("utf-8", { fatal: true }).decode(msg.data);
-	} catch {
-		data = Array.from(msg.data)
-			.map((b) => b.toString(16).padStart(2, "0"))
-			.join(" ");
-	}
-
-	const entry: NatsMessage = {
-		id: ++seq,
-		subject: msg.subject,
-		data: data.length > 256 ? `${data.slice(0, 256)}…` : data,
-		timestamp: new Date(),
-		size: msg.data.length,
-	};
-
-	messages =
-		messages.length >= MAX_MESSAGES
-			? [...messages.slice(1), entry]
-			: [...messages, entry];
+	// It gives up after the last reconnect attempt.
+	void connection.closed().then(() => {
+		if (isCurrent()) status = "error";
+	});
 }

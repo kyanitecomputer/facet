@@ -50,6 +50,9 @@ interface SessionFields {
 }
 
 let session = $state<Session | null>(null);
+let expired = $state(false);
+let logoutUnconfirmed = $state(false);
+let pendingLogout: AbortController | null = null;
 let client: AuthClient | null = null;
 
 /** Install the AuthService client backing auth calls (called at bootstrap). */
@@ -64,6 +67,30 @@ export function getSession(): Session | null {
 
 export function isAuthenticated(): boolean {
 	return session !== null;
+}
+
+/** True once the backend rejected the session, until the next sign-in. */
+export function isSessionExpired(): boolean {
+	return expired;
+}
+
+/**
+ * True when the backend did not answer the last logout, so that its cookie may
+ * still be valid. Until the next sign-in.
+ */
+export function isLogoutUnconfirmed(): boolean {
+	return logoutUnconfirmed;
+}
+
+/**
+ * Drop the session because the backend no longer accepts its cookie (idle
+ * timeout, restart, ended elsewhere). The route gate then returns to /login,
+ * which says why. Transport teardown is the caller's.
+ */
+export function expireSession(): void {
+	if (session === null) return;
+	session = null;
+	expired = true;
 }
 
 function toSession(res: SessionFields): Session {
@@ -91,8 +118,12 @@ function classify(err: unknown): AuthError {
 /** Attempt sign-in. On success the session is stored reactively. */
 export async function login(creds: Credentials): Promise<LoginResult> {
 	if (!client) return { ok: false, error: "auth_unavailable" };
+	// Its reply clears the session cookie, which would be the new one's by then.
+	pendingLogout?.abort();
 	try {
 		session = toSession(await client.login(creds));
+		expired = false;
+		logoutUnconfirmed = false;
 		return { ok: true, session };
 	} catch (err) {
 		session = null;
@@ -120,9 +151,14 @@ export async function restore(): Promise<boolean> {
 export async function logout(): Promise<void> {
 	const c = client;
 	session = null;
+	expired = false;
+	logoutUnconfirmed = false;
+	const abort = new AbortController();
+	pendingLogout = abort;
 	try {
-		await c?.logout({});
-	} catch {
-		// Best effort: the local session is already cleared.
+		await c?.logout({}, { signal: abort.signal });
+	} catch (err) {
+		// Unauthenticated: the session was over already.
+		logoutUnconfirmed = ConnectError.from(err).code !== Code.Unauthenticated;
 	}
 }

@@ -1,4 +1,8 @@
 <script lang="ts">
+import {
+	isLogoutUnconfirmed,
+	isSessionExpired,
+} from "#lib/auth/auth.svelte.ts";
 import { brand } from "#lib/brand.ts";
 import LanguageSwitcher from "#lib/components/LanguageSwitcher.svelte";
 import LoginArt from "#lib/components/LoginArt.svelte";
@@ -65,6 +69,16 @@ async function onsubmit(event: SubmitEvent) {
 
 			<h1 class="text-2xl font-semibold tracking-tight">{m.login_welcome()}</h1>
 			<p class="mt-1.5 text-sm text-foreground-muted">{m.login_subtitle()}</p>
+
+			{#if isSessionExpired()}
+				<p class="mt-4 rounded-md border border-warn/40 bg-warn/5 px-3 py-2 text-sm" role="status">
+					{m.login_session_expired()}
+				</p>
+			{:else if isLogoutUnconfirmed()}
+				<p class="mt-4 rounded-md border border-warn/40 bg-warn/5 px-3 py-2 text-sm" role="status">
+					{m.login_logout_unconfirmed()}
+				</p>
+			{/if}
 
 			<form class="mt-8 flex flex-col gap-4" {onsubmit}>
 				<div class="flex flex-col gap-1.5">

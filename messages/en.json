@@ -222,5 +222,7 @@
 	"power_state_off": "Off",
 	"power_state_paused": "Paused",
 	"power_state_transition": "Transitioning",
-	"power_state_unknown": "Unknown"
+	"power_state_unknown": "Unknown",
+	"login_session_expired": "Your session has ended. Sign in again.",
+	"login_logout_unconfirmed": "The device did not confirm the sign-out. Your session may still be open."
 }

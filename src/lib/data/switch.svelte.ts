@@ -28,6 +28,7 @@ import {
 import { getTransport } from "#lib/nats.svelte.ts";
 import { getValidator } from "#lib/proto/validate.ts";
 import type { TransportPort } from "#lib/transport/port.ts";
+import { SessionEndedError } from "#lib/transport/session-transport.ts";
 import { requestSubjects } from "#lib/transport/subjects.ts";
 
 let detail = $state<SwitchDetail | null>(null);
@@ -69,6 +70,7 @@ export async function loadSwitch(
 		detail = reply.detail ?? null;
 		switchError = null;
 	} catch (err) {
+		if (err instanceof SessionEndedError) return;
 		switchError = err instanceof Error ? err.message : String(err);
 	}
 }
@@ -128,7 +130,7 @@ export async function deleteVlan(
 	detail = fromBinary(DeleteVlanResponseSchema, replyBytes).detail ?? detail;
 }
 
-/** Clear the loaded switch detail (e.g. when navigating away). */
+/** Clear the loaded switch detail (when navigating away or signing out). */
 export function clearSwitch(): void {
 	detail = null;
 	switchError = null;

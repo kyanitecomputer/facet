@@ -222,5 +222,7 @@
 	"power_state_off": "关",
 	"power_state_paused": "已暂停",
 	"power_state_transition": "切换中",
-	"power_state_unknown": "未知"
+	"power_state_unknown": "未知",
+	"login_session_expired": "您的会话已结束，请重新登录。",
+	"login_logout_unconfirmed": "设备未确认退出登录，您的会话可能仍然有效。"
 }
