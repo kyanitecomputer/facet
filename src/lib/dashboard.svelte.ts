@@ -3,21 +3,18 @@
  *
  * Tracks which widgets a user has starred so the dashboard can surface them.
  * Persisted in localStorage (UI preference, not session data). Widget ids refer
- * to the metric catalog in `src/lib/data/metrics.ts`.
+ * to the metrics nodes advertise (`<nodeId>/<metricId>`, see `data/capabilities.ts`).
  */
 
 const STORAGE_KEY = "facet-dashboard-favorites";
 
-// Seeded on first run so the dashboard is not empty while we iterate on layout.
-const DEFAULT_FAVORITES = ["cpu-temp", "power-draw", "ingress", "node-health"];
-
 function readInitial(): string[] {
 	if (typeof localStorage === "undefined") {
-		return [...DEFAULT_FAVORITES];
+		return [];
 	}
 	const raw = localStorage.getItem(STORAGE_KEY);
 	if (raw === null) {
-		return [...DEFAULT_FAVORITES];
+		return [];
 	}
 	try {
 		const parsed: unknown = JSON.parse(raw);

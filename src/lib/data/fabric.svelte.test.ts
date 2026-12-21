@@ -1,16 +1,21 @@
+import { create, toBinary } from "@bufbuild/protobuf";
+import { ListInventoryResponseSchema } from "@kyanite/schema/schema/v1/node_pb";
+import { SensorReadingSchema } from "@kyanite/schema/schema/v1/sensor_pb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMockTransport, singleBmc, vega } from "#lib/mock/index.ts";
+import type { TransportPort } from "#lib/transport/port.ts";
 import {
+	clearFabric,
+	getInventoryError,
 	getNodes,
 	getSensor,
 	loadInventory,
 	startTelemetry,
-	stopTelemetry,
 } from "./fabric.svelte";
 
 describe("fabric store", () => {
 	afterEach(() => {
-		stopTelemetry();
+		clearFabric();
 		vi.useRealTimers();
 	});
 
@@ -36,12 +41,49 @@ describe("fabric store", () => {
 		]);
 	});
 
+	it("rejects an inventory that breaks the schema's rules", async () => {
+		const reply = create(ListInventoryResponseSchema, { nodes: [{ id: "" }] });
+		const port = {
+			request: async () => toBinary(ListInventoryResponseSchema, reply),
+		} as unknown as TransportPort;
+		await loadInventory(port);
+
+		expect(getInventoryError()).toContain("failed validation");
+		expect(getNodes()).toHaveLength(0);
+	});
+
+	it("keeps the same sensor of two nodes apart", () => {
+		let send: (payload: Uint8Array) => void = () => {};
+		const port = {
+			streams: true,
+			subscribe(_subject: string, onMessage: typeof send) {
+				send = onMessage;
+				return { unsubscribe() {} };
+			},
+		} as unknown as TransportPort;
+		startTelemetry("telemetry.>", port);
+		for (const [nodeId, value] of [
+			["a", 1],
+			["b", 2],
+		] as const) {
+			const reading = create(SensorReadingSchema, {
+				nodeId,
+				sensorId: "cpu",
+				value,
+			});
+			send(toBinary(SensorReadingSchema, reading));
+		}
+
+		expect(getSensor("a", "cpu")?.values).toEqual([1]);
+		expect(getSensor("b", "cpu")?.values).toEqual([2]);
+	});
+
 	it("buffers telemetry readings per sensor", () => {
 		vi.useFakeTimers();
 
 		startTelemetry("telemetry.>", createMockTransport(singleBmc));
 		vi.advanceTimersByTime(2500);
 
-		expect(getSensor("cpu")?.values.length).toBe(2);
+		expect(getSensor("bmc-1", "cpu")?.values.length).toBe(2);
 	});
 });

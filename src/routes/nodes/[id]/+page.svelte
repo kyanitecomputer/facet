@@ -1,7 +1,12 @@
 <script lang="ts">
 import { SensorType } from "@kyanite/schema/schema/v1/sensor_pb";
-import { PowerState, ResetType } from "@kyanite/schema/schema/v1/system_pb";
+import {
+	type ManagedSystem,
+	PowerState,
+	ResetType,
+} from "@kyanite/schema/schema/v1/system_pb";
 import Trash2 from "@lucide/svelte/icons/trash-2";
+import { untrack } from "svelte";
 import PageHeader from "#lib/components/PageHeader.svelte";
 import Panel from "#lib/components/Panel.svelte";
 import { Badge, Button } from "#lib/components/ui/index.ts";
@@ -11,6 +16,8 @@ import {
 	loadInventory,
 	startTelemetry,
 } from "#lib/data/fabric.svelte.ts";
+import { formatMetricValue } from "#lib/data/metric-tiles.ts";
+import { formatUptime } from "#lib/data/node-format.ts";
 import { resetNode } from "#lib/data/power.ts";
 import {
 	clearSwitch,
@@ -36,6 +43,7 @@ import {
 	stpRoleLabel,
 	stpStateLabel,
 } from "#lib/data/switch-labels.ts";
+import { fetchSystem } from "#lib/data/system.ts";
 import { m } from "#lib/paraglide/messages.js";
 import { page } from "$app/state";
 
@@ -69,6 +77,7 @@ const powerStateLabel: Record<PowerState, string> = {
 };
 let powerState = $state<PowerState>(PowerState.UNSPECIFIED);
 let pendingReset = $state<ResetType | null>(null);
+let system = $state<ManagedSystem | null>(null);
 
 async function confirmReset(): Promise<void> {
 	if (pendingReset === null) return;
@@ -76,9 +85,10 @@ async function confirmReset(): Promise<void> {
 	pendingReset = null;
 }
 
-// Inventory feeds the node identity + capabilities; load it once if not present.
+// Inventory feeds the node identity + capabilities; load it if not present.
+// Untracked, or an empty reply, being a new list, would ask again without end.
 $effect(() => {
-	if (nodes.length === 0) void loadInventory();
+	if (untrack(getNodes).length === 0) void loadInventory();
 });
 
 // Live telemetry feeds the monitoring tiles (idempotent; subscribes once).
@@ -86,18 +96,29 @@ $effect(() => {
 	startTelemetry();
 });
 
+// The node's own identity and current power state (GetSystem), so the power
+// panel is right on load and not only after an action.
+$effect(() => {
+	const id = nodeId;
+	if (!id) return;
+	let stale = false;
+	void fetchSystem(id).then((s) => {
+		if (stale) return;
+		system = s;
+		if (s) powerState = s.powerState;
+	});
+	return () => {
+		stale = true;
+		system = null;
+		powerState = PowerState.UNSPECIFIED;
+	};
+});
+
 // Pull the full switch detail only when the node advertises switch management.
 $effect(() => {
 	if (nodeId && switchManagement) void loadSwitch(nodeId);
 	return () => clearSwitch();
 });
-
-function formatUptime(seconds: bigint): string {
-	const total = Number(seconds);
-	const days = Math.floor(total / 86_400);
-	const hours = Math.floor((total % 86_400) / 3_600);
-	return days > 0 ? `${days}d ${hours}h` : `${hours}h`;
-}
 
 function portList(ports: number[]): string {
 	return ports.length > 0 ? ports.join(", ") : "—";
@@ -130,10 +151,9 @@ async function submitVlan(event: SubmitEvent): Promise<void> {
 
 /** Latest sampled value for a sensor id, formatted, or a dash. */
 function latestValue(sensorId: string, type: SensorType): string {
-	const series = getSensor(sensorId);
-	if (!series || series.values.length === 0) return m.metric_no_data();
-	const v = series.values[series.values.length - 1];
-	return type === SensorType.FREQUENCY ? v.toFixed(0) : v.toFixed(1);
+	const series = getSensor(nodeId, sensorId);
+	const v = series?.values.at(-1);
+	return v === undefined ? m.metric_no_data() : formatMetricValue(v, type);
 }
 </script>
 
@@ -165,6 +185,30 @@ function latestValue(sensorId: string, type: SensorType): string {
 						</div>
 					{/each}
 				</div>
+			</Panel>
+		{/if}
+
+		<!-- Identity as the node reports it (GetSystem). -->
+		{#if system && (system.manufacturer || system.model || system.serialNumber || system.firmwareVersion)}
+			<Panel title={m.system_section()}>
+				<dl class="grid grid-cols-2 gap-x-6 gap-y-2 p-4 text-sm sm:grid-cols-4">
+					<div>
+						<dt class="text-foreground-muted">{m.system_manufacturer()}</dt>
+						<dd>{system.manufacturer || "—"}</dd>
+					</div>
+					<div>
+						<dt class="text-foreground-muted">{m.switch_info_model()}</dt>
+						<dd>{system.model || "—"}</dd>
+					</div>
+					<div>
+						<dt class="text-foreground-muted">{m.switch_info_serial()}</dt>
+						<dd class="font-mono">{system.serialNumber || "—"}</dd>
+					</div>
+					<div>
+						<dt class="text-foreground-muted">{m.switch_info_firmware()}</dt>
+						<dd>{system.firmwareVersion || "—"}</dd>
+					</div>
+				</dl>
 			</Panel>
 		{/if}
 
