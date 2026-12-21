@@ -25,11 +25,6 @@ const TRACER_NAME = "facet-webui";
 
 let started = false;
 
-/** Whether browser tracing is enabled for this build. */
-export function telemetryEnabled(): boolean {
-	return PUBLIC_OTEL_ENABLED;
-}
-
 /**
  * Initialise browser tracing. Idempotent and a no-op outside the browser or
  * when `PUBLIC_OTEL_ENABLED` is false.

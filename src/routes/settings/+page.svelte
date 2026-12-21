@@ -21,7 +21,7 @@ import {
 } from "#lib/data/settings.svelte.ts";
 import { m } from "#lib/paraglide/messages.js";
 import { runningInTauri } from "#lib/tauri.ts";
-import { telemetryEnabled } from "#lib/telemetry/otel.ts";
+import { PUBLIC_OTEL_ENABLED } from "$app/env/public";
 
 const settings = $derived(getSettings());
 const users = $derived(getUsers());
@@ -367,7 +367,7 @@ async function saveServices(event: SubmitEvent): Promise<void> {
 			<div class="flex flex-col gap-1">
 				<span class="text-sm font-medium">{m.settings_telemetry()}</span>
 				<span class="text-foreground-muted">
-					{telemetryEnabled() ? m.settings_telemetry_on() : m.settings_telemetry_off()}
+					{PUBLIC_OTEL_ENABLED ? m.settings_telemetry_on() : m.settings_telemetry_off()}
 				</span>
 			</div>
 			<div class="flex flex-col gap-1">
