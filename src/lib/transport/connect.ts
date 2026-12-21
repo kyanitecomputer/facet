@@ -1,29 +1,46 @@
 /**
- * connect.ts — ConnectRPC (HTTP) client for the AuthService.
+ * connect.ts — ConnectRPC over HTTP, same origin, cookie authenticated.
  *
- * Auth runs over HTTP, not NATS: it is the one surface that needs an HttpOnly
- * cookie (set via Set-Cookie by the backend), which only the HTTP layer can
- * manage. `credentials: "include"` sends and stores that cookie. The cookie is
- * the long-lived refresh secret and never reaches JS; the short-lived access
- * token returned in the response body is held in memory and attached as the
- * NATS WebSocket bearer (see auth.svelte.ts / connection.ts).
+ * The backend's HttpOnly `__Host-` session cookie is the credential for every
+ * call (`credentials: "include"` sends and stores it); it never reaches JS and
+ * no bearer header is attached. CSRF is covered by SameSite=Strict plus the
+ * `Connect-Protocol-Version` header connect-web adds to every request, which a
+ * cross-site form cannot set.
  *
- * Everything else (telemetry, serial, commands) stays on the NATS transport.
+ * Two clients are built on this: the AuthService client below (login, session
+ * restore, logout) and the request/reply data path (connect-transport.ts).
  */
 
-import { type Client, createClient } from "@connectrpc/connect";
+import { type Client, createClient, type Transport } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { AuthService } from "@kyanite/schema/schema/v1/auth_pb";
+
+/** For every call: a device that accepts the connection may still not answer. */
+const TIMEOUT_MS = 10_000;
 
 /** Typed client for the generated AuthService. */
 export type AuthClient = Client<typeof AuthService>;
 
-/** Real AuthService client over HTTP at `baseUrl` (e.g. "/api/connect"). */
-export function createAuthClient(baseUrl: string): AuthClient {
-	const transport = createConnectTransport({
+export interface HttpTransportOptions {
+	/** Encode messages as binary protobuf instead of JSON. */
+	binary?: boolean;
+}
+
+/** Connect transport over HTTP at `baseUrl` (e.g. "/api/connect"). */
+export function createHttpTransport(
+	baseUrl: string,
+	opts: HttpTransportOptions = {},
+): Transport {
+	return createConnectTransport({
 		baseUrl,
-		// Carry the HttpOnly session cookie on every auth call.
+		defaultTimeoutMs: TIMEOUT_MS,
+		useBinaryFormat: opts.binary ?? false,
+		// Carry the HttpOnly session cookie on every call.
 		fetch: (input, init) => fetch(input, { ...init, credentials: "include" }),
 	});
-	return createClient(AuthService, transport);
+}
+
+/** Real AuthService client over HTTP at `baseUrl` (e.g. "/api/connect"). */
+export function createAuthClient(baseUrl: string): AuthClient {
+	return createClient(AuthService, createHttpTransport(baseUrl));
 }
