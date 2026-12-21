@@ -50,6 +50,9 @@ export default defineConfig({
 				// routing. Required for Tauri v2 and for serving the bundle directly
 				// from an embedded system or a standalone on-prem static host.
 				fallback: "index.html",
+				// e2e builds one bundle per topology side by side.
+				pages: process.env.FACET_BUILD_DIR ?? "build",
+				assets: process.env.FACET_BUILD_DIR ?? "build",
 				precompress: true,
 				strict: true,
 			}),

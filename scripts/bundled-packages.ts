@@ -47,11 +47,12 @@ export function bundledPackages(): Plugin {
 					found.add(`${entry[1].replace("+", "/")}@${entry[2]}`);
 				}
 			}
-			mkdirSync(dirname(BUNDLED_PACKAGES_FILE), { recursive: true });
-			writeFileSync(
-				BUNDLED_PACKAGES_FILE,
-				`${JSON.stringify([...found].sort(), null, "\t")}\n`,
-			);
+			// The e2e run builds extra mock bundles; they must not replace the list
+			// of the real build, so they redirect it.
+			const file =
+				process.env.FACET_BUNDLED_PACKAGES_FILE ?? BUNDLED_PACKAGES_FILE;
+			mkdirSync(dirname(file), { recursive: true });
+			writeFileSync(file, `${JSON.stringify([...found].sort(), null, "\t")}\n`);
 		},
 	};
 }
