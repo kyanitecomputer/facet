@@ -15,7 +15,7 @@ import {
 	SensorReadingSchema,
 	SensorType,
 } from "@kyanite/schema/schema/v1/sensor_pb";
-import { requestSubjects } from "$lib/transport/subjects";
+import { requestSubjects } from "#lib/transport/subjects.ts";
 import { managementRoutes, serialTargetsRoute } from "../management";
 import {
 	echoSerial,

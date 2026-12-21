@@ -44,7 +44,7 @@ import {
 	ResetResponseSchema,
 	ResetType,
 } from "@kyanite/schema/schema/v1/system_pb";
-import { requestSubjects } from "$lib/transport/subjects";
+import { requestSubjects } from "#lib/transport/subjects.ts";
 import type { NodeProfile, RequestRoute } from "./scenario";
 import { route } from "./scenario";
 

@@ -1,13 +1,13 @@
 <script lang="ts">
+import { brand } from "#lib/brand.ts";
+import LanguageSwitcher from "#lib/components/LanguageSwitcher.svelte";
+import LoginArt from "#lib/components/LoginArt.svelte";
+import ThemeToggle from "#lib/components/ThemeToggle.svelte";
+import { Button } from "#lib/components/ui/index.ts";
+import WorkosMark from "#lib/components/WorkosMark.svelte";
+import { signIn } from "#lib/connection.ts";
+import { m } from "#lib/paraglide/messages.js";
 import { goto } from "$app/navigation";
-import { brand } from "$lib/brand";
-import LanguageSwitcher from "$lib/components/LanguageSwitcher.svelte";
-import LoginArt from "$lib/components/LoginArt.svelte";
-import ThemeToggle from "$lib/components/ThemeToggle.svelte";
-import { Button } from "$lib/components/ui";
-import WorkosMark from "$lib/components/WorkosMark.svelte";
-import { signIn } from "$lib/connection";
-import { m } from "$lib/paraglide/messages.js";
 
 let username = $state("");
 let password = $state("");

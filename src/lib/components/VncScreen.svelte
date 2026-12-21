@@ -1,7 +1,7 @@
 <script lang="ts">
 import MonitorIcon from "@lucide/svelte/icons/monitor";
 import type { RFBOptions } from "@novnc/novnc";
-import { m } from "$lib/paraglide/messages.js";
+import { m } from "#lib/paraglide/messages.js";
 
 interface Props {
 	/** WebSocket URL of the VNC/websockify endpoint. Omit to stay disconnected. */

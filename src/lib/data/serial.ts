@@ -10,9 +10,9 @@
  * `MockTransport` without a live connection.
  */
 
-import { getTransport } from "$lib/nats.svelte";
-import type { TransportPort } from "$lib/transport/port";
-import { serialSubjects } from "$lib/transport/subjects";
+import { getTransport } from "#lib/nats.svelte.ts";
+import type { TransportPort } from "#lib/transport/port.ts";
+import { serialSubjects } from "#lib/transport/subjects.ts";
 
 export interface SerialSession {
 	/** Send raw bytes to the node's serial input (browser → device). */

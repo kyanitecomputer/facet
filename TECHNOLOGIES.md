@@ -98,8 +98,8 @@ SvelteKit's `explicitEnvironmentVariables`, consumed type-safely via
   any change to the tree — a bump, a new package, a new transitive resolution —
   is re-gated by the cooldown. **Reviewers must scrutinise `pnpm-lock.yaml` diffs
   in every PR**, since a poisoned lockfile edit would otherwise be trusted.
-- **Opt-in build scripts.** Only `@tailwindcss/oxide` and `esbuild` are allowed
-  to run install lifecycle scripts (`allowBuilds`).
+- **No build scripts.** No package may run install lifecycle scripts
+  (`allowBuilds`); one that needs them has to be listed.
 - **No runtime dependencies.** The SPA ships only static, bundled assets, so all
   packages are `devDependencies`.
 

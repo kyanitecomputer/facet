@@ -1,10 +1,10 @@
 <script lang="ts">
 import { NodeAvailability, NodeKind } from "@kyanite/schema/schema/v1/node_pb";
-import PageHeader from "$lib/components/PageHeader.svelte";
-import { Badge, type BadgeVariant } from "$lib/components/ui";
-import { getNodes, loadInventory } from "$lib/data/fabric.svelte";
-import { isConnected } from "$lib/nats.svelte";
-import { m } from "$lib/paraglide/messages.js";
+import PageHeader from "#lib/components/PageHeader.svelte";
+import { Badge, type BadgeVariant } from "#lib/components/ui/index.ts";
+import { getNodes, loadInventory } from "#lib/data/fabric.svelte.ts";
+import { isConnected } from "#lib/nats.svelte.ts";
+import { m } from "#lib/paraglide/messages.js";
 
 $effect(() => {
 	if (isConnected()) void loadInventory();

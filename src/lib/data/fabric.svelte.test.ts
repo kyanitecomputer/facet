@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createMockTransport, singleBmc, vega } from "$lib/mock";
+import { createMockTransport, singleBmc, vega } from "#lib/mock/index.ts";
 import {
 	getNodes,
 	getSensor,

@@ -19,7 +19,7 @@
 import { type Timestamp, timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { UserRole } from "@kyanite/schema/schema/v1/auth_pb";
-import type { AuthClient } from "$lib/transport/connect";
+import type { AuthClient } from "#lib/transport/connect.ts";
 
 export interface Credentials {
 	username: string;

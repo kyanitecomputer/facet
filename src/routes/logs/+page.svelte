@@ -1,7 +1,7 @@
 <script lang="ts">
-import PageHeader from "$lib/components/PageHeader.svelte";
-import { Badge, type BadgeVariant } from "$lib/components/ui";
-import { m } from "$lib/paraglide/messages.js";
+import PageHeader from "#lib/components/PageHeader.svelte";
+import { Badge, type BadgeVariant } from "#lib/components/ui/index.ts";
+import { m } from "#lib/paraglide/messages.js";
 
 type Severity = "info" | "warn" | "error";
 

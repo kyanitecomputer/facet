@@ -11,7 +11,7 @@
  */
 
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
-import type { Subscription, TransportPort } from "$lib/transport/port";
+import type { Subscription, TransportPort } from "#lib/transport/port.ts";
 import type { MockScenario } from "./scenario";
 import { matchSubject } from "./subject";
 

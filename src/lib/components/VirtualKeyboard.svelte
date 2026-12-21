@@ -2,9 +2,9 @@
 import {
 	type KeyboardLayout,
 	keyboardLayouts,
-} from "$lib/components/keyboard/layouts";
-import { m } from "$lib/paraglide/messages.js";
-import { cn } from "$lib/utils";
+} from "#lib/components/keyboard/layouts.ts";
+import { m } from "#lib/paraglide/messages.js";
+import { cn } from "#lib/utils.ts";
 
 interface Props {
 	/** Receives the resolved key token (a character or a named key). */

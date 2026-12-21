@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createMockTransport, vega } from "$lib/mock";
+import { createMockTransport, vega } from "#lib/mock/index.ts";
 import {
 	clearSwitch,
 	deleteVlan,

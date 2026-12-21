@@ -2,17 +2,16 @@
 import { SensorType } from "@kyanite/schema/schema/v1/sensor_pb";
 import { PowerState, ResetType } from "@kyanite/schema/schema/v1/system_pb";
 import Trash2 from "@lucide/svelte/icons/trash-2";
-import { page } from "$app/state";
-import PageHeader from "$lib/components/PageHeader.svelte";
-import Panel from "$lib/components/Panel.svelte";
-import { Badge, Button } from "$lib/components/ui";
+import PageHeader from "#lib/components/PageHeader.svelte";
+import Panel from "#lib/components/Panel.svelte";
+import { Badge, Button } from "#lib/components/ui/index.ts";
 import {
 	getNodes,
 	getSensor,
 	loadInventory,
 	startTelemetry,
-} from "$lib/data/fabric.svelte";
-import { resetNode } from "$lib/data/power";
+} from "#lib/data/fabric.svelte.ts";
+import { resetNode } from "#lib/data/power.ts";
 import {
 	clearSwitch,
 	deleteVlan,
@@ -20,7 +19,7 @@ import {
 	loadSwitch,
 	setPortAdmin,
 	setVlan,
-} from "$lib/data/switch.svelte";
+} from "#lib/data/switch.svelte.ts";
 import {
 	aclActionLabel,
 	aclTypeLabel,
@@ -36,8 +35,9 @@ import {
 	snmpLevelLabel,
 	stpRoleLabel,
 	stpStateLabel,
-} from "$lib/data/switch-labels";
-import { m } from "$lib/paraglide/messages.js";
+} from "#lib/data/switch-labels.ts";
+import { m } from "#lib/paraglide/messages.js";
+import { page } from "$app/state";
 
 const nodeId = $derived(page.params.id ?? "");
 const nodes = $derived(getNodes());

@@ -27,7 +27,7 @@ trustLockfile: true
 minimumReleaseAgeExclude:
   - "@kyanite/schema"
 
-# Build scripts are opt-in; only these packages may run install lifecycle scripts.
+# Install lifecycle scripts are off. A package that has one must be named here;
+# oxide does not need its own, as its binary is an optional dependency.
 allowBuilds:
-  "@tailwindcss/oxide": true
-  esbuild: true
+  "@tailwindcss/oxide": false

@@ -19,7 +19,7 @@ import {
 	SetVlanResponseSchema,
 	SwitchDetailSchema,
 } from "@kyanite/schema/schema/v1/switch_pb";
-import { requestSubjects } from "$lib/transport/subjects";
+import { requestSubjects } from "#lib/transport/subjects.ts";
 import type { RequestRoute } from "./scenario";
 import { route } from "./scenario";
 import { buildSwitchDetail } from "./switch-detail";

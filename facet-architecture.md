@@ -2,7 +2,7 @@
 
 > **Scope:** Frontend (Svelte 5) decisions for the Facet WebUI in the Kyanite stack.
 > **Assumption:** The backend (Cairn for BMC, Vein for switch) is the only thing Facet talks to. Device heterogeneity (Redfish vs. switch-native formats) is normalized **server-side**, so Facet sees one protobuf domain model.
-> **Constraints:** Svelte 5 (runes), Tailwind v4, animejs v4. Keep minimal.
+> **Constraints:** Svelte 5 (runes), Tailwind v4, animejs v5. Keep minimal.
 
 ---
 

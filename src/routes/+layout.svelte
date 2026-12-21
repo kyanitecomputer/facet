@@ -1,14 +1,14 @@
 <script lang="ts">
+import { isAuthenticated } from "#lib/auth/auth.svelte.ts";
+import { brand } from "#lib/brand.ts";
+import Sidebar from "#lib/components/Sidebar.svelte";
+import { restoreSession } from "#lib/connection.ts";
 import { goto } from "$app/navigation";
 import { page } from "$app/state";
-import { isAuthenticated } from "$lib/auth/auth.svelte";
-import { brand } from "$lib/brand";
-import Sidebar from "$lib/components/Sidebar.svelte";
-import { restoreSession } from "$lib/connection";
 // Side-effect import: installs the reactive, no-reload locale override before
 // any message is rendered.
-import "$lib/i18n.svelte";
-import { getLocale, getTextDirection } from "$lib/paraglide/runtime";
+import "#lib/i18n.svelte.ts";
+import { getLocale, getTextDirection } from "#lib/paraglide/runtime.js";
 import "../app.css";
 
 let { children } = $props();

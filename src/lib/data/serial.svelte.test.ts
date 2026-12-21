@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createMockTransport, singleBmc } from "$lib/mock";
+import { createMockTransport, singleBmc } from "#lib/mock/index.ts";
 import { openSerial } from "./serial";
 
 const decoder = new TextDecoder();

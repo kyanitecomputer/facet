@@ -1,7 +1,7 @@
 /**
  * Typed environment variables for Facet.
  *
- * Uses SvelteKit's experimental `explicitEnvironmentVariables` feature: every
+ * Uses SvelteKit's explicit environment variables: every
  * variable is declared here and consumed type-safely via `$app/env/public`.
  *
  * Facet ships as a static SPA (embedded firmware bundle, standalone on-prem

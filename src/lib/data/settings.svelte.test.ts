@@ -1,7 +1,7 @@
 import { UserRole } from "@kyanite/schema/schema/v1/auth_pb";
 import { AddressMode } from "@kyanite/schema/schema/v1/settings_pb";
 import { describe, expect, it } from "vitest";
-import { createMockTransport, vega } from "$lib/mock";
+import { createMockTransport, vega } from "#lib/mock/index.ts";
 import {
 	createUser,
 	deleteUser,

@@ -1,6 +1,6 @@
 import { PowerState, ResetType } from "@kyanite/schema/schema/v1/system_pb";
 import { describe, expect, it } from "vitest";
-import { createMockTransport, rackMixed } from "$lib/mock";
+import { createMockTransport, rackMixed } from "#lib/mock/index.ts";
 import { resetNode } from "./power";
 
 describe("resetNode", () => {

@@ -38,8 +38,6 @@ export default defineConfig({
 				strict: true,
 			}),
 			experimental: {
-				explicitEnvironmentVariables: true,
-				handleRenderingErrors: true,
 				forkPreloads: true,
 			},
 		}),

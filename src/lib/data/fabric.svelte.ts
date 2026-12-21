@@ -15,9 +15,9 @@ import {
 	type NodeSummary,
 } from "@kyanite/schema/schema/v1/node_pb";
 import { SensorReadingSchema } from "@kyanite/schema/schema/v1/sensor_pb";
-import { getTransport } from "$lib/nats.svelte";
-import { getValidator } from "$lib/proto/validate";
-import type { Subscription, TransportPort } from "$lib/transport/port";
+import { getTransport } from "#lib/nats.svelte.ts";
+import { getValidator } from "#lib/proto/validate.ts";
+import type { Subscription, TransportPort } from "#lib/transport/port.ts";
 
 let nodes = $state<NodeSummary[]>([]);
 let inventoryError = $state<string | null>(null);
