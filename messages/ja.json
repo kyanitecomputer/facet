@@ -222,5 +222,7 @@
 	"power_state_off": "オフ",
 	"power_state_paused": "一時停止",
 	"power_state_transition": "遷移中",
-	"power_state_unknown": "不明"
+	"power_state_unknown": "不明",
+	"login_session_expired": "セッションが終了しました。もう一度サインインしてください。",
+	"login_logout_unconfirmed": "デバイスがサインアウトを確認しませんでした。セッションがまだ有効な可能性があります。"
 }

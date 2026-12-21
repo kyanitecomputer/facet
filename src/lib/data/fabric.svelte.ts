@@ -18,6 +18,7 @@ import { SensorReadingSchema } from "@kyanite/schema/schema/v1/sensor_pb";
 import { getTransport } from "#lib/nats.svelte.ts";
 import { getValidator } from "#lib/proto/validate.ts";
 import type { Subscription, TransportPort } from "#lib/transport/port.ts";
+import { SessionEndedError } from "#lib/transport/session-transport.ts";
 
 let nodes = $state<NodeSummary[]>([]);
 let inventoryError = $state<string | null>(null);
@@ -56,6 +57,7 @@ export async function loadInventory(
 		nodes = reply.nodes;
 		inventoryError = null;
 	} catch (err) {
+		if (err instanceof SessionEndedError) return;
 		inventoryError = err instanceof Error ? err.message : String(err);
 	}
 }
@@ -110,4 +112,12 @@ export function startTelemetry(
 export function stopTelemetry(): void {
 	telemetrySub?.unsubscribe();
 	telemetrySub = null;
+}
+
+/** Forget the nodes and their telemetry, and stop listening for more. */
+export function clearFabric(): void {
+	stopTelemetry();
+	nodes = [];
+	inventoryError = null;
+	telemetry = {};
 }

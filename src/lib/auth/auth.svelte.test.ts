@@ -1,8 +1,10 @@
 import { UserRole } from "@kyanite/schema/schema/v1/auth_pb";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+	expireSession,
 	getSession,
 	isAuthenticated,
+	isSessionExpired,
 	login,
 	logout,
 	registerAuthClient,
@@ -51,5 +53,21 @@ describe("auth store (mock AuthService client)", () => {
 
 		expect(isAuthenticated()).toBe(false);
 		expect(await restore()).toBe(false);
+	});
+
+	it("flags an expired session until the next sign-in", async () => {
+		await login({ username: "admin", password: "admin" });
+		expireSession();
+
+		expect(isAuthenticated()).toBe(false);
+		expect(isSessionExpired()).toBe(true);
+
+		await login({ username: "admin", password: "admin" });
+		expect(isSessionExpired()).toBe(false);
+	});
+
+	it("does not flag expiry when nobody was signed in", () => {
+		expireSession();
+		expect(isSessionExpired()).toBe(false);
 	});
 });

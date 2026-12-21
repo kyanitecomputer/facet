@@ -105,8 +105,16 @@ export const variables = defineEnvVars({
 		public: true,
 		static: true,
 		description:
-			"Mock scenario name when PUBLIC_USE_MOCK is on (e.g. rack-mixed, single-bmc).",
-		schema: stringDefault("rack-mixed"),
+			"Mock scenario name when PUBLIC_USE_MOCK is on (e.g. rack-mixed, single-bmc). Unset: rack-mixed on a fabric, mj11-bmc when embedded.",
+		schema: stringDefault(""),
+	},
+	/** Deployment topology; unset derives it from the board target. */
+	PUBLIC_TOPOLOGY: {
+		public: true,
+		static: true,
+		description:
+			"'embedded' (the device serving this bundle is the only node; data over ConnectRPC) or 'fabric' (devices behind NATS). Unset: embedded for a cairn build, fabric otherwise.",
+		schema: stringDefault(""),
 	},
 	/** Which board this build controls, driving product branding (logo, name). */
 	PUBLIC_BOARD_TARGET: {

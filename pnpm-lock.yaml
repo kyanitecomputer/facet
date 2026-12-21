@@ -38,9 +38,6 @@ importers:
       '@lucide/svelte':
         specifier: 1.88.0
         version: 1.88.0(svelte@5.60.2)
-      '@nats-io/jetstream':
-        specifier: 3.5.0
-        version: 3.5.0
       '@nats-io/nats-core':
         specifier: 3.5.0
         version: 3.5.0
@@ -416,10 +413,6 @@ packages:
     peerDependencies:
       '@emnapi/core': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3 || 2.0.0-beta.4 || 2.0.0-beta.5 || 2.0.0-beta.6
       '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3 || 2.0.0-beta.4 || 2.0.0-beta.5 || 2.0.0-beta.6
-
-  '@nats-io/jetstream@3.5.0':
-    resolution: {integrity: sha512-+auzo9mYvcsqq+H1ZBdSslkiPF96W4zbqpAT9Ni6ComcaA+j9cLpGGYYWpDqJCRrArZ8AxVAYvd7IxukZ/9z7w==}
-    engines: {node: '>= 22'}
 
   '@nats-io/nats-core@3.5.0':
     resolution: {integrity: sha512-iHsKhlzINdpL27pxvbHhBLRs4mnAKDfYrXMReBDNqvhKb/yVxz+Vz2rXujBAUiMsfOXFzixUK4Uu/qNnDRjZvA==}
@@ -1840,10 +1833,6 @@ snapshots:
       '@emnapi/runtime': 1.11.1
       '@tybys/wasm-util': 0.10.5
     optional: true
-
-  '@nats-io/jetstream@3.5.0':
-    dependencies:
-      '@nats-io/nats-core': 3.5.0
 
   '@nats-io/nats-core@3.5.0':
     dependencies:
