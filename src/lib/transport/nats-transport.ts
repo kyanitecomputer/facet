@@ -3,8 +3,8 @@
  *
  * Wraps an active `NatsConnection` (managed by src/lib/nats.svelte.ts) and
  * exposes it through the byte-oriented `TransportPort` contract. This is the
- * default and, for now, only adapter; the ConnectRPC adapter is deferred until
- * the NATS-only path has been benchmarked.
+ * path of a fabric; an embedded single node without NATS uses the Connect
+ * adapter for request/reply instead (connect-transport.ts).
  */
 
 import type { NatsConnection } from "@nats-io/nats-core";
@@ -14,6 +14,7 @@ const DEFAULT_REQUEST_TIMEOUT_MS = 5000;
 
 export class NatsTransport implements TransportPort {
 	readonly kind = "nats" as const;
+	readonly streams = true;
 
 	constructor(private readonly nc: NatsConnection) {}
 

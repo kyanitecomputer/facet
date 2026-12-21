@@ -43,6 +43,8 @@ export const requestSubjects = {
 	settingsSetNetwork: "settings.set_network",
 	/** SetServiceSettings → SetServiceSettingsResponse. */
 	settingsSetServices: "settings.set_services",
+	/** GetSystem(id) → GetSystemResponse (identity + current power state). */
+	systemGet: "system.get",
 	/** Reset(id, reset_type) → ResetResponse (power control). */
 	powerReset: "power.reset",
 	/** ListUsers → ListUsersResponse. */

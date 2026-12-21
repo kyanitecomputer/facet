@@ -39,6 +39,9 @@ import {
 	type SystemSettingsSchema,
 } from "@kyanite/schema/schema/v1/settings_pb";
 import {
+	GetSystemRequestSchema,
+	GetSystemResponseSchema,
+	type ManagedSystemSchema,
 	PowerState,
 	ResetRequestSchema,
 	ResetResponseSchema,
@@ -72,8 +75,19 @@ function nextPowerState(current: PowerState, reset: ResetType): PowerState {
 	}
 }
 
+/** Per-device values for the management routes (defaults suit a Vega switch). */
+export interface ManagementOverrides {
+	hostname?: string;
+	ipAddress?: string;
+	macAddress?: string;
+	/** Identity block returned by GetSystem, merged over `{id, name}`. */
+	identity?: MessageInitShape<typeof ManagedSystemSchema>;
+}
+
 /** Build the management-plane settings + user CRUD + power routes (stateful). */
-export function managementRoutes(): Record<string, RequestRoute> {
+export function managementRoutes(
+	overrides: ManagementOverrides = {},
+): Record<string, RequestRoute> {
 	// Mutable per-session user list seeded with a typical role spread.
 	const users: { username: string; role: UserRole }[] = [
 		{ username: "admin", role: UserRole.ADMIN },
@@ -92,11 +106,11 @@ export function managementRoutes(): Record<string, RequestRoute> {
 		},
 		network: {
 			mode: AddressMode.STATIC,
-			ipAddress: "192.168.1.1/24",
+			ipAddress: overrides.ipAddress ?? "192.168.1.1/24",
 			gateway: "192.168.1.254",
 			dnsServers: ["1.1.1.1", "9.9.9.9"],
-			hostname: "vega",
-			macAddress: "02:00:00:00:00:01",
+			hostname: overrides.hostname ?? "vega",
+			macAddress: overrides.macAddress ?? "02:00:00:00:00:01",
 		},
 		services: {
 			sshEnabled: true,
@@ -110,6 +124,18 @@ export function managementRoutes(): Record<string, RequestRoute> {
 	const powerState = new Map<string, PowerState>();
 
 	return {
+		[requestSubjects.systemGet]: route(
+			GetSystemRequestSchema,
+			GetSystemResponseSchema,
+			(req) => ({
+				system: {
+					id: req.id,
+					name: req.id,
+					...overrides.identity,
+					powerState: powerState.get(req.id) ?? PowerState.ON,
+				},
+			}),
+		),
 		[requestSubjects.powerReset]: route(
 			ResetRequestSchema,
 			ResetResponseSchema,

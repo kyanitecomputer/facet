@@ -36,6 +36,7 @@ function serialNodeId(subject: string, dir: "in" | "out"): string | null {
 
 export class MockTransport implements TransportPort {
 	readonly kind = "nats" as const;
+	readonly streams = true;
 
 	private readonly published: PublishedMessage[] = [];
 	private readonly subs = new Set<ActiveSub>();
