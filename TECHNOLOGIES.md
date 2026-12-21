@@ -14,22 +14,22 @@ all npm packages live under `devDependencies`.
 
 | Area | Technology | Version | Why |
 | --- | --- | --- | --- |
-| Framework | [SvelteKit](https://svelte.dev/docs/kit) | 2.70.3 | App framework, routing, build orchestration |
-| | [Svelte 5](https://svelte.dev) (runes) | 5.56.9 | Reactive UI; compiler-based, tiny runtime |
-| | [`@sveltejs/adapter-static`](https://svelte.dev/docs/kit/adapter-static) | 3.0.10 | SPA output (`fallback: index.html`), no server |
-| Build | [Vite](https://vite.dev) | 8.0.16 | Dev server + bundler |
-| Styling | [Tailwind CSS v4](https://tailwindcss.com) | 4.3.3 | Utility CSS via `@tailwindcss/vite`; hand-rolled shell |
-| Animation | [anime.js v4](https://animejs.com) | 4.5.0 | Lightweight imperative animations |
-| i18n | [Paraglide JS](https://paraglidejs.com/sveltekit) (inlang) | 2.24.1 | Compiler-based, tree-shakable i18n (en/de/zh/ja) |
-| Backend comms | [`@nats-io/nats-core`](https://github.com/nats-io/nats.js) | 3.4.0 | NATS over WebSocket |
-| | [`@nats-io/jetstream`](https://github.com/nats-io/nats.js) | 3.4.0 | JetStream client seam |
-| Observability | [OpenTelemetry Web SDK](https://opentelemetry.io/docs/languages/js/) | 2.10.0 / 0.221.0 | Optional OTLP/HTTP browser tracing |
-| Wire format | [`@bufbuild/protobuf`](https://github.com/bufbuild/protobuf-es) | 2.14.0 | Single wire format for all backend data |
-| Validation | [`@bufbuild/protovalidate`](https://github.com/bufbuild/protovalidate-es) | 1.2.0 | Runtime `buf.validate` checks on decoded payloads |
-| Desktop | [Tauri v2](https://tauri.app) | 2.11 | Native shell wrapping the same SPA (`src-tauri/`) |
-| Lint/format | [Biome](https://biomejs.dev) | 2.5.9 | Single tool for lint + format (incl. Svelte) |
-| Unit tests | [Vitest](https://vitest.dev) | 4.1.11 | Node + browser (Playwright provider) projects |
-| E2E tests | [Playwright](https://playwright.dev) | 1.62.1 | End-to-end browser tests |
+| Framework | [SvelteKit](https://svelte.dev/docs/kit) | 3.5.0 | App framework, routing, build orchestration |
+| | [Svelte 5](https://svelte.dev) (runes) | 5.60.2 | Reactive UI; compiler-based, tiny runtime |
+| | [`@sveltejs/adapter-static`](https://svelte.dev/docs/kit/adapter-static) | 4.0.1 | SPA output (`fallback: index.html`), no server |
+| Build | [Vite](https://vite.dev) | 8.4.1 | Dev server + bundler |
+| Styling | [Tailwind CSS v4](https://tailwindcss.com) | 4.3.5 | Utility CSS via `@tailwindcss/vite`; hand-rolled shell |
+| Animation | [anime.js v5](https://animejs.com) | 5.0.0 | Only in the dormant login scene |
+| i18n | [Paraglide JS](https://paraglidejs.com/sveltekit) (inlang) | 3.5.0 | Compiler-based, tree-shakable i18n (en/de/zh/ja) |
+| Backend comms | [`@nats-io/nats-core`](https://github.com/nats-io/nats.js) | 3.5.0 | NATS over WebSocket |
+| | [`@nats-io/jetstream`](https://github.com/nats-io/nats.js) | 3.5.0 | JetStream client seam |
+| Observability | [OpenTelemetry Browser SDK](https://github.com/open-telemetry/opentelemetry-browser) | 0.9.2 / 0.13.0 | Optional OTLP/HTTP browser tracing, only bundled when enabled |
+| Wire format | [`@bufbuild/protobuf`](https://github.com/bufbuild/protobuf-es) | 2.17.0 | Single wire format for all backend data |
+| Validation | [`@bufbuild/protovalidate`](https://github.com/bufbuild/protovalidate-es) | 1.3.0 | Runtime `buf.validate` checks on decoded payloads |
+| Desktop | [Tauri v2](https://tauri.app) | 2.13 | Native shell wrapping the same SPA (`src-tauri/`) |
+| Lint/format | [Biome](https://biomejs.dev) | 2.6.10 | Single tool for lint + format (incl. Svelte) |
+| Unit tests | [Vitest](https://vitest.dev) | 5.1.2 | Node + browser (Playwright provider) projects |
+| E2E tests | [Playwright](https://playwright.dev) | 1.65.2 | End-to-end browser tests |
 | Types | [TypeScript](https://www.typescriptlang.org) | 6.0.3 | Strict type checking via `svelte-check` |
 
 ## How the pieces fit
@@ -66,10 +66,11 @@ still to come.
 
 ### Observability
 
-`src/lib/telemetry/otel.ts` wires the OpenTelemetry Web SDK to an OTLP/HTTP
+`src/lib/telemetry/otel.ts` wires the OpenTelemetry Browser SDK to an OTLP/HTTP
 exporter with document-load and fetch instrumentation. It is **opt-in** via
-build-time env (`PUBLIC_OTEL_ENABLED`) and tree-shaken when disabled, so UI
-spans can join the backend's OTLP traces — UI click → fetch → NATS → hardware.
+build-time env (`PUBLIC_OTEL_ENABLED`); `src/hooks.client.ts` imports it only
+when the flag is set, so builds without it don't bundle the SDK. UI spans can
+join the backend's OTLP traces — UI click → fetch → NATS → hardware.
 
 ### Validation
 
@@ -81,7 +82,7 @@ consumes them. There are no ad-hoc JSON schemas — protobuf is the only contrac
 ### Configuration
 
 Environment variables are declared and validated in `src/env.ts` using
-SvelteKit's `explicitEnvironmentVariables`, consumed type-safely via
+SvelteKit's explicit environment variables (`defineEnvVars`), consumed type-safely via
 `$app/env/public`, and inlined at build time. See `.env.example`.
 
 ## Dependency & supply-chain policy
@@ -93,15 +94,27 @@ SvelteKit's `explicitEnvironmentVariables`, consumed type-safely via
   `minimumReleaseAgeIgnoreMissingTime: false`. No newly published version —
   direct or transitive — is adopted until it has been on the registry for two
   weeks, by which time compromised releases are typically caught and pulled.
-- **Trusted baseline.** `trustLockfile: true` treats the committed lockfile as
-  vetted (its existing entries install without re-checking the cooldown), while
-  any change to the tree — a bump, a new package, a new transitive resolution —
-  is re-gated by the cooldown. **Reviewers must scrutinise `pnpm-lock.yaml` diffs
-  in every PR**, since a poisoned lockfile edit would otherwise be trusted.
+- **Checked lockfile.** `trustLockfile: false` applies the cooldown to the entries
+  of the committed lockfile too, so CI's frozen install rejects a too-new version
+  however it got there.
 - **No build scripts.** No package may run install lifecycle scripts
   (`allowBuilds`); one that needs them has to be listed.
 - **No runtime dependencies.** The SPA ships only static, bundled assets, so all
   packages are `devDependencies`.
+- **Security exceptions.** A fix younger than the cooldown may be adopted early
+  through a `minimumReleaseAgeExclude` entry naming the advisory; the entry goes
+  once the version is 14 days old.
+- **Checks in CI.** `pnpm audit --audit-level high`, `pnpm dedupe --check`,
+  fallow's dependency checks (unused, unlisted, unresolved) and OSV-Scanner on
+  the lockfile (new advisories fail a PR; main is rescanned weekly into code
+  scanning). Dependabot alerts and security updates are on.
+- **SBOM.** `node scripts/sbom.ts <dir>` (run after `pnpm build`) writes SPDX 2.3
+  SBOMs: `facet-lock.spdx.json` for every package the lockfile resolves and
+  `facet-bundled.spdx.json` for those whose code ships in the SPA, taken from
+  the module list the build records (`scripts/bundled-packages.ts`). Both name
+  the fonts and the schema commit, and are the same for the same commit. CI uploads
+  both as the `sbom` artifact; firmware images that embed facet carry the
+  bundled one.
 
 ### Bumping a dependency
 
@@ -109,6 +122,8 @@ SvelteKit's `explicitEnvironmentVariables`, consumed type-safely via
    the install fails).
 2. Run `pnpm install` and review the `pnpm-lock.yaml` diff.
 3. Run `pnpm lint && pnpm check && pnpm build && pnpm test`.
+4. TypeScript stays on 6.x until a 7.1 release clears the cooldown (SvelteKit 3
+   accepts 6 or ≥ 7.1).
 
 ## Licensing
 

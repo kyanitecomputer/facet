@@ -6,10 +6,12 @@ updates:
     schedule:
       interval: "weekly"
 
-  # npm/pnpm dependency bumps. Our exact pins + pnpm minimumReleaseAge still
-  # apply, so a too-new bump fails the frozen install in CI and is reviewed.
+  # npm/pnpm dependency bumps, after the 14 days of minimumReleaseAge in
+  # pnpm-workspace.yaml. A younger one fails the install in CI.
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    cooldown:
+      default-days: 14
