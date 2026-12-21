@@ -289,3 +289,29 @@ test("remote serial console attaches over NATS and echoes input", async ({
 	await page.getByRole("button", { name: "i", exact: true }).click();
 	await expect(serialPanel.getByText("hi")).toBeVisible();
 });
+
+test("the dashboard counts the fabric's nodes", async ({ page }) => {
+	await signIn(page);
+
+	// rack-mixed: a switch and a BMC online, an RMC degraded.
+	await expect(page.getByText("Managed nodes")).toBeVisible();
+	await expect(page.getByText("2 / 3")).toBeVisible();
+});
+
+test("monitoring aggregates the metrics every node advertises", async ({
+	page,
+}) => {
+	await signIn(page);
+	await page.getByRole("link", { name: "Monitoring" }).click();
+
+	// Tiles come from the advertised descriptors, node-qualified on a fabric.
+	await expect(page.getByText("spine-1 · Temperature")).toBeVisible();
+	await expect(page.getByText("spine-1 · Power draw")).toBeVisible();
+	await expect(page.getByText("bmc-7 · CPU temperature")).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Thermal" })).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Power" })).toBeVisible();
+
+	// Live telemetry fills the value (no longer the placeholder dash).
+	const tile = page.locator("div.p-4", { hasText: "bmc-7 · CPU temperature" });
+	await expect(tile.getByText(/^\d+\.\d/)).toBeVisible();
+});
