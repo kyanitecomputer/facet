@@ -197,6 +197,17 @@ today:**
 Unimplemented RPCs should answer `unimplemented`; facet shows the page without
 that data instead of failing the app.
 
+**Decisions** (2026-12-21):
+- Binary protobuf on the data plane; the AuthService stays JSON.
+- The 10 s client-side timeout stays.
+- The certificate fingerprint and the firmware version are not part of
+  `ListInventory`: they belong to `GetSystem` and the system page (UI-7, with a
+  schema change then).
+- The event log (UI-7) is a new schema RPC returning log entries, paged, plus an
+  `event_log` flag in `NodeCapabilities`, gated like the other surfaces: the Logs
+  page and nav item appear only for a node that advertises it. Until then Logs is
+  shown on fabric builds only (sample entries).
+
 ---
 
 ## 4. NATS plane — control + telemetry + serial
