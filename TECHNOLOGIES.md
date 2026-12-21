@@ -22,7 +22,6 @@ all npm packages live under `devDependencies`.
 | Animation | [anime.js v5](https://animejs.com) | 5.0.0 | Only in the dormant login scene |
 | i18n | [Paraglide JS](https://paraglidejs.com/sveltekit) (inlang) | 3.5.0 | Compiler-based, tree-shakable i18n (en/de/zh/ja) |
 | Backend comms | [`@nats-io/nats-core`](https://github.com/nats-io/nats.js) | 3.5.0 | NATS over WebSocket |
-| | [`@nats-io/jetstream`](https://github.com/nats-io/nats.js) | 3.5.0 | JetStream client seam |
 | Observability | [OpenTelemetry Browser SDK](https://github.com/open-telemetry/opentelemetry-browser) | 0.9.2 / 0.13.0 | Optional OTLP/HTTP browser tracing, only bundled when enabled |
 | Wire format | [`@bufbuild/protobuf`](https://github.com/bufbuild/protobuf-es) | 2.17.0 | Single wire format for all backend data |
 | Validation | [`@bufbuild/protovalidate`](https://github.com/bufbuild/protovalidate-es) | 1.3.0 | Runtime `buf.validate` checks on decoded payloads |
@@ -54,9 +53,11 @@ layout.
 ### Backend communication
 
 `src/lib/nats.svelte.ts` is a reactive (Svelte 5 `$state`) NATS WebSocket
-manager exposing connection status and a capped message buffer. Both transports
+manager exposing the connection status and the session's transport. Both transports
 sit behind a single typed port (`src/lib/transport/`) with a NATS adapter and a
-ConnectRPC adapter; `jetstreamClient()` is the JetStream seam. All backend
+ConnectRPC adapter (unary request/reply over same-origin HTTP, session-cookie
+authenticated); the build's topology selects them (`select.ts`: a NATS fabric,
+or an embedded single node such as a BMC). All backend
 payloads are protobuf, decoded against the `@kyanite/schema` bindings and
 validated with protovalidate before the UI trusts them. An in-process mock
 transport (`src/lib/mock/`, enabled via `PUBLIC_USE_MOCK`) serves scenarios for

@@ -9,14 +9,18 @@
 > **Companion docs:** `facet-architecture.md`, `facet-auth-plan.md`, `AGENTS.md`.
 
 Facet ships as a **static client-only SPA** (no SvelteKit server at runtime).
-It is served as static files and talks to the backend over three transport
-planes, split by traffic shape:
+It is served as static files and talks to the backend over these transport
+planes, split by traffic shape and by topology (§1):
 
 | Plane | Transport | Used for |
 |---|---|---|
-| **Auth** | HTTP / ConnectRPC (`/api/connect`) | login, session refresh, logout (the only cookie surface) |
-| **Control + serial** | NATS over WebSocket | RPCs (inventory…), telemetry streams, serial console |
+| **Auth** | HTTP / ConnectRPC (`/api/connect`) | login, session refresh, logout |
+| **Data (embedded, e.g. a BMC)** | HTTP / ConnectRPC unary (`/api/connect`), session cookie | all request/reply: inventory, settings, users, power, switch (§3a) |
+| **Control + streams (fabric)** | NATS over WebSocket | request/reply on a fabric; telemetry streams, serial console |
 | **KVM (pixels)** | dedicated WebSocket (`/kvm/<nodeId>`) | remote video/keyboard/mouse (noVNC) |
+
+An **embedded** device without a NATS server (Cairn on the MJ11 for now) serves
+only Auth + Data + (later) KVM; a **fabric** uses NATS for the data plane.
 
 **Golden rule — serve everything same-origin.** The SPA assets, `/api/connect`,
 the NATS WS, and `/kvm/*` should all be reachable on one origin. Same-origin
@@ -29,8 +33,11 @@ need **no address field** in the schema (the proxy resolves `nodeId`).
 ## 1. Deployment topologies
 
 1. **Embedded on-device** — the device (Cairn/Vein) serves the SPA and exposes
-   all three planes itself; `/kvm/<self>` proxies to the local
-   websockify→video-engine.
+   the planes itself; `/kvm/<self>` proxies to the local websockify→video-engine.
+   **Single-node mode:** the device is the only node. Its inventory has exactly
+   one `NodeSummary` and honest capabilities (§4.5); the nav and dashboard show
+   only what that node supports. On a BMC without NATS the data plane is
+   ConnectRPC (§3a); telemetry/serial/KVM are simply not advertised.
 2. **Standalone / on-prem central** — a central host serves the SPA and
    **proxies per-node**: `/api/connect`, NATS, and `/kvm/<nodeId>` are forwarded
    to the target fleet device. Inter-node auth/routing is the central host's job.
@@ -73,7 +80,8 @@ and generates **Go, TypeScript, and Rust**. The backend consumes the Go output
 - ConnectRPC service `schema.v1.AuthService`, mounted at base URL **`/api/connect`**
   (full path: `/api/connect/schema.v1.AuthService/<Method>`).
 - The client uses **connect-web** with `credentials: "include"` (cookies sent on
-  every call). Connect's default JSON codec is used unless you negotiate binary.
+  every call). Auth calls use the JSON codec; the data plane (§3a) uses binary
+  protobuf (`application/proto`). Serve both codecs.
 - Requests carry the `Connect-Protocol-Version` header (built-in CSRF resistance:
   a simple cross-site form cannot set it).
 
@@ -96,8 +104,8 @@ must_change_password : bool            # LoginResponse only
 ```
 
 Defined-but-not-yet-consumed by the client (safe to stub/implement later):
-`ChangePassword`, the WebAuthn flows, the OIDC provider/principal RPCs, and
-`UserService`. The client does not call them yet.
+`ChangePassword`, the WebAuthn flows and the OIDC provider/principal RPCs. The
+client does not call them yet (`UserService` is used by the Settings page, §3a).
 
 ### 3.3 Cookie requirements (backend-owned)
 
@@ -108,6 +116,9 @@ Defined-but-not-yet-consumed by the client (safe to stub/implement later):
   revocation). Lifetime = the session lifetime (hours/days), independent of the
   short access-token TTL.
 - `Logout` must invalidate it server-side **and** expire it via `Set-Cookie`.
+- A successful `Login` must also revoke the session named by the cookie it
+  received: a sign-in aborts a logout that still runs, which may never have
+  reached the device.
 
 ### 3.4 Error mapping (Connect status codes → client behavior)
 
@@ -116,6 +127,8 @@ The client maps `ConnectError.code` to a user message:
 - `Unauthenticated` / `InvalidArgument` / `PermissionDenied` → "invalid
   credentials" (login form error).
 - Anything else (incl. transport failure) → "auth service unavailable".
+- `Logout` failing (other than `Unauthenticated`) still signs out locally; the
+  login page then says that the device did not confirm it.
 - `GetCurrentUser` failing for **any** reason ⇒ client treats the user as
   signed-out (so an expired/missing cookie cleanly lands on `/login`).
 
@@ -128,6 +141,61 @@ The client maps `ConnectError.code` to a user message:
 - The client gate (redirect to `/login`) is **UX only**. Every SPA route is
   reachable client-side; **real protection is each API requiring a valid token**.
   Unauthorized calls must fail server-side — the UI just renders dataless.
+
+---
+
+## 3a. Data plane over ConnectRPC (embedded / BMC, no NATS)
+
+On an embedded node without NATS, facet makes every request/reply call as a
+**unary ConnectRPC call on the same `/api/connect` mount as the AuthService**
+(`/api/connect/schema.v1.<Service>/<Method>`, `Content-Type: application/proto`).
+It is selected by the build's topology (`PUBLIC_TOPOLOGY=embedded`, the default
+for a Cairn build), not by the operator.
+
+**Authentication is the session cookie only.** The `__Host-` HttpOnly
+SameSite=Strict cookie (§3.3) rides every call (`credentials: "include"`); there
+is **no bearer header** on the data plane. CSRF protection is SameSite=Strict
+plus the `Connect-Protocol-Version: 1` header connect-web sends on every request
+(reject calls without it: `WithRequireConnectProtocolHeader`). The access token
+from `Login` stays reserved for NATS and is unused here.
+
+Authorization is per RPC and per role (read-only / operator / admin), server
+side. A call whose session is gone (idle 30 min, 12 h absolute, restart, ended
+elsewhere) **must fail with Connect `unauthenticated`**; the client then drops
+its session and returns to the login page with a notice. Use
+`permission_denied` for a valid session lacking the role (the client does *not*
+treat that as an expired session). Every call, the auth
+ones included, times out client-side after 10 s.
+
+| Request subject (NATS name) | Connect RPC | Facet use |
+|---|---|---|
+| `inventory.list` | `InventoryService.ListInventory` | the node(s) + capabilities; drives the nav, dashboard, nodes pages |
+| `serial.targets` | `InventoryService.ListSerialTargets` | Remote page (return no targets when `serial_console=false`) |
+| `system.get` | `ManagementService.GetSystem` | node page: identity + current power state on load |
+| `power.reset` | `ManagementService.Reset` | node page: power actions |
+| `settings.get` / `settings.set_time` / `settings.set_network` / `settings.set_services` | `SettingsService.GetSettings` / `SetTimeSettings` / `SetNetworkSettings` / `SetServiceSettings` | Settings page |
+| `users.list` / `users.create` / `users.delete` / `users.set_role` | `UserService.ListUsers` / `CreateUser` / `DeleteUser` / `SetUserRole` | Settings page (users) |
+| `switch.detail` / `switch.set_port` / `switch.set_vlan` / `switch.delete_vlan` | `SwitchService.GetSwitch` / `SetPortAdmin` / `SetVlan` / `DeleteVlan` | switch node page (only when `switch_management=true`) |
+
+The mapping lives in one table, `src/lib/transport/rpc.ts`, shared by the
+adapter and the mock Connect backend. Request/response messages are the same
+protobuf messages as the NATS path (§4.3). Streams have no Connect equivalent:
+`telemetry.*` and `serial.*` need NATS; without it facet offers neither.
+
+**What a single-node backend (Cairn) must implement for the pages that exist
+today:**
+
+| Page | Required RPCs | Notes |
+|---|---|---|
+| Dashboard | `ListInventory` | one node; availability + `uptime_seconds` are shown |
+| Nodes, node page | `ListInventory`, `GetSystem`, `Reset` | `GetSystem` fills manufacturer/model/serial/firmware (blank = hidden) and `power_state`; `Reset` only if `power_control` |
+| Settings | `GetSettings`, `Set{Time,Network,Service}Settings`, `ListUsers`, `CreateUser`, `DeleteUser`, `SetUserRole` | setters return the authoritative `SystemSettings`; user RPCs on the shared identity store |
+| Remote | `ListSerialTargets` | empty list; `kvm`/`serial_console` are false |
+| Monitoring | none | hidden: no node advertises metrics without a stream path |
+| Logs | none | hidden in embedded builds until a real event log RPC and capability exist |
+
+Unimplemented RPCs should answer `unimplemented`; facet shows the page without
+that data instead of failing the app.
 
 ---
 
@@ -162,15 +230,19 @@ The callout is the single authz mapping point. Suggested shape:
 | Inventory | `inventory.list` | request/reply | protobuf | `ListInventoryRequest` → `ListInventoryResponse` |
 | Serial targets | `serial.targets` | request/reply | protobuf | `ListSerialTargetsRequest` → `ListSerialTargetsResponse` |
 | Switch detail | `switch.detail` | request/reply | protobuf | `GetSwitchRequest` → `GetSwitchResponse` |
-| Settings | `settings.get` | request/reply | protobuf | `GetSettingsRequest` → `GetSettingsResponse` |
+| Switch changes | `switch.{set_port,set_vlan,delete_vlan}` | request/reply | protobuf | `SwitchService` messages |
+| System | `system.get` | request/reply | protobuf | `GetSystemRequest` → `GetSystemResponse` (identity + power state) |
+| Power | `power.reset` | request/reply | protobuf | `ResetRequest` → `ResetResponse` |
+| Settings | `settings.{get,set_time,set_network,set_services}` | request/reply | protobuf | `SettingsService` messages |
 | Users | `users.{list,create,delete,set_role}` | request/reply | protobuf | `UserService` messages |
 | Telemetry | `telemetry.<nodeId>.<sensorId>` | the client **subscribes `telemetry.>`** | protobuf | `SensorReading` |
 | Serial out | `serial.<nodeId>.out` | client subscribes | **raw bytes** | device→browser UART |
 | Serial in | `serial.<nodeId>.in` | client publishes | **raw bytes** | browser→device UART |
 
 Notes:
-- **Request/reply subjects are consumed over NATS**, even though the same RPCs are
-  also defined as Connect services in the schema. The backend must answer these
+- **On a fabric, request/reply subjects are consumed over NATS**, even though the
+  same RPCs are also defined as Connect services in the schema (an embedded node
+  serves them over Connect instead, §3a). A NATS backend must answer these
   subjects (encode the response protobuf). `ListInventoryRequest`/`GetSettingsRequest`
   are empty; `GetSwitchRequest`/`ListSerialTargetsRequest` carry `node_id`.
 - `ListInventoryResponse{ repeated NodeSummary nodes }`;
@@ -178,17 +250,29 @@ Notes:
   uptime_seconds:int64, capabilities:NodeCapabilities }`. `uptime_seconds` is
   **int64 → bigint** on the wire. **`capabilities` drives the UI** — see §4.5.
 - `SensorReading{ node_id, sensor_id, type:SensorType, value:double, unit,
-  timestamp }`. The client buffers per `sensor_id` for live charts. `sensor_id`
+  timestamp }`. The client buffers per node and `sensor_id` for
+  live charts. `sensor_id`
   must match a `MetricDescriptor.id` the node advertised (see §4.5).
 - `nodeId` becomes a **NATS subject token**: it must not contain `.`, whitespace,
   `*`, or `>` (the client validates this before subscribing/publishing). The same
   applies to `SerialTarget.id` (it is used in the `serial.<id>.{in,out}` subjects).
 
+### 4.4 Serial bridge (backend)
+
+Bridge the node UART to NATS: publish device output as raw bytes on
+`serial.<nodeId>.out`, and read raw bytes published to `serial.<nodeId>.in` and
+write them to the UART. No framing, no protobuf — it is a byte pipe. Echo is the
+device's responsibility (the client does **not** echo locally when attached); a
+typical login shell already echoes input.
+
 ### 4.5 Capability advertisement (drives the UI)
 
 Facet renders **only the UI a node advertises it supports** — this is how a
-discovered node, including the single device in standalone/Tauri mode, tells the
-client which remote-control, monitoring, and management surfaces to show. The
+discovered node, including the single device in single-node mode (a BMC) or
+standalone/Tauri mode, tells the client which remote-control, monitoring, and
+management surfaces to show. The nav hides **Remote** unless some node has
+`kvm` or `serial_console`, and **Monitoring** unless some node advertises
+metrics; the dashboard's favorites and chart need advertised metrics too. The
 backend MUST populate `NodeSummary.capabilities` (`NodeCapabilities`) honestly in
 the inventory reply:
 
@@ -204,6 +288,10 @@ MetricDescriptor { string id; string label; SensorType type; string unit }
 ```
 
 Rules the backend must honor:
+- **Be honest about the transport you have.** `serial_console` and `metrics`
+  need the stream path (NATS): a node with only the Connect data plane
+  advertises `serial_console=false` and no metrics, and `kvm` only once
+  `/kvm/<nodeId>` exists.
 - If `kvm=false`, Facet **omits the KVM subwindow entirely** (no placeholder). Only
   advertise `kvm=true` when a `/kvm/<nodeId>` proxy is actually wired (see §5).
 - If `serial_console=true`, the node must also answer `serial.targets` with ≥1
@@ -214,14 +302,6 @@ Rules the backend must honor:
   the passively-cooled Vega switch advertises memory/storage/CPU-frequency
   (`SENSOR_TYPE_UTILIZATION`/`_FREQUENCY`) but **no temperature or fans**. Capability
   is per-device, not per-`NodeKind` (some switches are monitored, Vega is not).
-
-### 4.4 Serial bridge (backend)
-
-Bridge the node UART to NATS: publish device output as raw bytes on
-`serial.<nodeId>.out`, and read raw bytes published to `serial.<nodeId>.in` and
-write them to the UART. No framing, no protobuf — it is a byte pipe. Echo is the
-device's responsibility (the client does **not** echo locally when attached); a
-typical login shell already echoes input.
 
 ---
 
@@ -274,8 +354,13 @@ Facet is static; these are inlined at build time (see `.env` / `src/env.ts`):
 | `PUBLIC_NATS_WS_URL` | NATS WebSocket URL | same-origin, e.g. `wss://<origin>/nats` |
 | `PUBLIC_USE_MOCK` | use in-process mock instead of a backend | `false` |
 | `PUBLIC_OTEL_ENABLED` / `…_OTLP_ENDPOINT` | browser tracing (optional) | endpoint default `/v1/traces` (same-origin collector proxy) |
+| `PUBLIC_TOPOLOGY` | `embedded` (the device serving the bundle is the only node; data over ConnectRPC) or `fabric` (NATS) | empty: `embedded` when `PUBLIC_BOARD_TARGET=cairn`, else `fabric` |
+| `PUBLIC_MOCK_SCENARIO` | mock scenario when `PUBLIC_USE_MOCK` | empty: `rack-mixed` (fabric) / `mj11-bmc` (embedded) |
 
-The auth base URL (`/api/connect`) is currently a constant in the client
+On an embedded device `PUBLIC_NATS_WS_URL` is optional and, when set, carries
+only telemetry and serial (requests stay on Connect and work without it).
+
+The Connect base URL (`/api/connect`) is currently a constant in the client
 (`connection.ts`); the backend's Connect mux must serve there.
 
 ---
@@ -288,6 +373,9 @@ The auth base URL (`/api/connect`) is currently a constant in the client
       rotating, revocable; cleared on `Logout`.
 - [ ] CSRF: rely on `SameSite=Strict` + required Connect headers; add a
       double-submit token if you ever need `SameSite=Lax/None`.
+- [ ] Data-plane RPCs (§3a) authenticate by session cookie, reject a missing
+      `Connect-Protocol-Version`, answer `unauthenticated` for a dead session and
+      `permission_denied` for a missing role.
 - [ ] Every API authorizes server-side (the SPA gate is not a boundary).
 - [ ] KVM/serial WS upgrades authorized by cookie **and** role.
 - [ ] Same-origin (or correctly configured CORS + credentials if you must split).
@@ -298,6 +386,6 @@ The auth base URL (`/api/connect`) is currently a constant in the client
 
 These exist in the schema but the client does not call them yet — implement when
 the matching UI lands: `ChangePassword`, WebAuthn/passkeys, OIDC
-(providers/principals), `UserService`, sensor `GetSensor`/`ListSensors`/alerts,
-config/state/system services. ConnectRPC for **non-auth** RPCs and TanStack Query
-are deferred until the NATS-only path is benchmarked.
+(providers/principals), sensor `GetSensor`/`ListSensors`/alerts, config/state
+services, `ManagementService.ListSystems`. TanStack Query is deferred until the
+data paths are benchmarked.

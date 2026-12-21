@@ -12,7 +12,7 @@
   - **ConnectRPC** adapter → unary + server-streaming over HTTP (request/reply, commands, config, resource fetches).
   - **NATS** adapter (over WebSocket) → pub/sub, request/reply, JetStream (telemetry, sensor streams, events).
 - **protobuf** is the single wire format for both. Define services and message types **once** in proto; reuse across both transports.
-- Adapter selection is by **capability/topology**, never an operator-facing toggle.
+- Adapter selection is by **capability/topology**, never an operator-facing toggle (implemented: `src/lib/transport/select.ts`; see §1).
 - **No REST in Facet.** Redfish (REST/JSON) and switch-native formats are normalized into one protobuf model by the backend.
 - **TanStack Query** on the unary (Connect) path; **Svelte 5 runes** (`$state`) on push (NATS) streams.
 - **OTLP** stays backend-side. Facet consumes a thin protobuf metrics projection, not raw OTLP.
@@ -40,6 +40,19 @@ Put both behind a **single typed transport port** with two adapters. Select the 
 - Device reachable only over its management NIC → **Connect**.
 - Device in the NATS mesh → **NATS**.
 - Streaming concerns route to **NATS even when Connect is also present**, because server-streaming RPC lacks replay and multi-consumer semantics.
+
+**Implemented** (`src/lib/transport/select.ts`). Two topologies, fixed per build (`PUBLIC_TOPOLOGY`, default derived from `PUBLIC_BOARD_TARGET`):
+
+| Topology | Request/reply | Streams (telemetry, serial) |
+|---|---|---|
+| `fabric` (Vein, a central host) | NATS | NATS |
+| `embedded` (Cairn on a BMC: the device serving the bundle is the only node) | **ConnectRPC unary**, same origin, session cookie | NATS if `PUBLIC_NATS_WS_URL` is set (`SplitTransport`), else none |
+
+Without a stream path, the surfaces that need one are hidden by the node's
+honest capabilities (the nav follows `NodeCapabilities`; `TransportPort.streams`
+tells the data layer there is nothing to subscribe to). The same data-layer code
+runs on both: the Connect adapter takes the NATS request subjects and calls the
+matching unary RPC (`rpc.ts`).
 
 ### Cost / justification
 - Cost: two connection managers and two auth attach points.

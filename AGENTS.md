@@ -16,9 +16,30 @@ device, hosted on-prem, or wrapped in a Tauri v2 desktop shell.
 - **Tailwind CSS v4** with a small token layer; **anime.js** only in the dormant login scene.
 - **Biome** for lint/format; **Vitest** (unit) and **Playwright** (e2e).
 - **Paraglide (inlang)** for i18n (en/de/zh/ja).
-- **NATS** over WebSocket for control/serial transport; **ConnectRPC** for auth.
+- **ConnectRPC** (same origin, session cookie) for auth and, on an embedded
+  single node such as a BMC, all request/reply data; **NATS** over WebSocket for
+  request/reply on a fabric and for telemetry/serial streams where a node has it.
 - **Protobuf** for all wire data, validated at runtime with **protovalidate**.
 - Dependencies are minimal, pinned exact, and security-reviewed.
+
+## Topology
+
+Which adapter carries the data is decided by the build, never by the operator
+(`src/lib/transport/select.ts`, `PUBLIC_TOPOLOGY`, default from
+`PUBLIC_BOARD_TARGET`): a **fabric** (Vein, central host) uses NATS for
+everything; an **embedded** build (Cairn on a BMC) is single-node: the device is
+the only node, request/reply is ConnectRPC unary at `/api/connect`, and
+telemetry/serial/KVM are offered only if the node advertises them in its
+`NodeCapabilities` (so, without NATS, not at all). The nav and the dashboard
+follow what the discovered nodes advertise (`src/lib/nav.ts`,
+`src/lib/data/capabilities.ts`). A new request subject needs its Connect
+mapping in `src/lib/transport/rpc.ts`.
+
+## i18n
+
+`messages/*.json`: every string is complete in en, de, zh and ja. en and de are
+reviewed; **zh and ja are machine-translated** and welcome corrections. Add a
+key to all four files in the same change.
 
 ## Layout
 

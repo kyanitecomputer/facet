@@ -18,7 +18,7 @@ The UI ships as a pure client-side SPA that can be:
   (`fallback: index.html`, SSR/prerender disabled).
 - **Tailwind CSS v4** for a hand-rolled, dependency-light UI.
 - **Paraglide (inlang)** for i18n — `en`, `de`, `zh`, `ja`.
-- **NATS** (`@nats-io/nats-core` + `@nats-io/jetstream`) for backend
+- **NATS** (`@nats-io/nats-core`) for backend
   communication over WebSocket.
 - **OpenTelemetry** browser tracing (OTLP/HTTP), opt-in and tree-shaken when
   disabled, so UI spans join the backend's OTLP traces end to end.
@@ -58,7 +58,7 @@ toolchain and the platform WebView dependencies.
 All environment variables are declared and validated in `src/env.ts` and
 consumed type-safely via `$app/env/public`. Because the bundle is static, values
 are inlined at build time — see `.env.example` for the full list (OTLP endpoint,
-telemetry toggle, NATS WebSocket URL).
+telemetry toggle, NATS WebSocket URL, topology).
 
 ## Project layout
 
@@ -72,7 +72,7 @@ src/
   lib/
     nats.svelte.ts     Reactive NATS connection manager
     connection.ts      Env-driven transport/auth wiring (real vs. mock)
-    transport/         Typed transport port + NATS and ConnectRPC adapters
+    transport/         Typed transport port, NATS + ConnectRPC adapters, topology selection
     proto/             protovalidate validator for decoded payloads
     auth/              In-memory session state + mock authenticator
     data/              Reactive domain state (fabric, switch, settings, …)
@@ -90,7 +90,7 @@ e2e/                   Playwright tests
 src-tauri/             Tauri v2 desktop shell (Rust)
 ```
 
-> Backend data flows over NATS/ConnectRPC as protobuf (`@kyanite/schema`),
+> Backend data flows over NATS or ConnectRPC (by topology) as protobuf (`@kyanite/schema`),
 > validated with protovalidate; an in-process mock backend (`PUBLIC_USE_MOCK`)
 > exercises the same wiring without a live backend. Authentication is a single
 > in-memory session today (mock `admin`/`admin`); WebAuthn/OIDC login flows and
