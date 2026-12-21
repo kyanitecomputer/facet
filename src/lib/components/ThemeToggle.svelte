@@ -1,9 +1,9 @@
 <script lang="ts">
 import Moon from "@lucide/svelte/icons/moon";
 import Sun from "@lucide/svelte/icons/sun";
-import { Button } from "$lib/components/ui";
-import { m } from "$lib/paraglide/messages.js";
-import { getTheme, toggleTheme } from "$lib/theme.svelte";
+import { Button } from "#lib/components/ui/index.ts";
+import { m } from "#lib/paraglide/messages.js";
+import { getTheme, toggleTheme } from "#lib/theme.svelte.ts";
 
 const isDark = $derived(getTheme() === "dark");
 const label = $derived(isDark ? m.theme_switch_light() : m.theme_switch_dark());

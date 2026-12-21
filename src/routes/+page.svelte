@@ -1,29 +1,29 @@
 <script lang="ts">
 import Star from "@lucide/svelte/icons/star";
-import MetricCard from "$lib/components/MetricCard.svelte";
-import PageHeader from "$lib/components/PageHeader.svelte";
+import MetricCard from "#lib/components/MetricCard.svelte";
+import PageHeader from "#lib/components/PageHeader.svelte";
+import {
+	TimeSeriesChart,
+	type TimeSeriesData,
+	type TimeSeriesSeries,
+} from "#lib/components/ui/chart/index.ts";
 import {
 	Button,
 	Card,
 	CardContent,
 	CardHeader,
 	CardTitle,
-} from "$lib/components/ui";
-import {
-	TimeSeriesChart,
-	type TimeSeriesData,
-	type TimeSeriesSeries,
-} from "$lib/components/ui/chart";
-import { getFavorites } from "$lib/dashboard.svelte";
+} from "#lib/components/ui/index.ts";
+import { getFavorites } from "#lib/dashboard.svelte.ts";
 import {
 	getNodes,
 	getSensor,
 	loadInventory,
 	startTelemetry,
-} from "$lib/data/fabric.svelte";
-import { metricsById } from "$lib/data/metrics";
-import { isConnected } from "$lib/nats.svelte";
-import { m } from "$lib/paraglide/messages.js";
+} from "#lib/data/fabric.svelte.ts";
+import { metricsById } from "#lib/data/metrics.ts";
+import { isConnected } from "#lib/nats.svelte.ts";
+import { m } from "#lib/paraglide/messages.js";
 
 // Pull live inventory + telemetry once a backend (real or mock) is connected.
 $effect(() => {

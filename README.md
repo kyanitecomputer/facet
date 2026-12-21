@@ -16,7 +16,7 @@ The UI ships as a pure client-side SPA that can be:
 
 - **SvelteKit** (Svelte 5, runes) with `adapter-static` in SPA mode
   (`fallback: index.html`, SSR/prerender disabled).
-- **Tailwind CSS v4** + **anime.js v4** for a hand-rolled, dependency-light UI.
+- **Tailwind CSS v4** for a hand-rolled, dependency-light UI.
 - **Paraglide (inlang)** for i18n — `en`, `de`, `zh`, `ja`.
 - **NATS** (`@nats-io/nats-core` + `@nats-io/jetstream`) for backend
   communication over WebSocket.
@@ -50,7 +50,7 @@ configured to consume the SvelteKit `build/` output (`frontendDist: ../build`)
 and the Vite dev server on `http://localhost:5173`. Because the app runs in SPA
 mode (no prerendering), `load` functions and components execute only in the
 webview, where Tauri's native APIs are available. Use `runningInTauri()` from
-`$lib/tauri` to branch on the runtime. Building the desktop app requires a Rust
+`#lib/tauri.ts` to branch on the runtime. Building the desktop app requires a Rust
 toolchain and the platform WebView dependencies.
 
 ## Configuration

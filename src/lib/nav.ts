@@ -13,7 +13,7 @@ import Monitor from "@lucide/svelte/icons/monitor";
 import ScrollText from "@lucide/svelte/icons/scroll-text";
 import Server from "@lucide/svelte/icons/server";
 import Settings from "@lucide/svelte/icons/settings";
-import type { m } from "$lib/paraglide/messages.js";
+import type { m } from "#lib/paraglide/messages.js";
 
 export type MessageKey = keyof typeof m;
 

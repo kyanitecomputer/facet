@@ -25,10 +25,10 @@ import {
 	type SwitchDetail,
 	type VlanSchema,
 } from "@kyanite/schema/schema/v1/switch_pb";
-import { getTransport } from "$lib/nats.svelte";
-import { getValidator } from "$lib/proto/validate";
-import type { TransportPort } from "$lib/transport/port";
-import { requestSubjects } from "$lib/transport/subjects";
+import { getTransport } from "#lib/nats.svelte.ts";
+import { getValidator } from "#lib/proto/validate.ts";
+import type { TransportPort } from "#lib/transport/port.ts";
+import { requestSubjects } from "#lib/transport/subjects.ts";
 
 let detail = $state<SwitchDetail | null>(null);
 let switchError = $state<string | null>(null);

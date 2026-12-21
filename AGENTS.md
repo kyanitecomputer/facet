@@ -13,7 +13,7 @@ device, hosted on-prem, or wrapped in a Tauri v2 desktop shell.
 
 - **SvelteKit** (Svelte 5 runes) with `adapter-static` in SPA mode
   (`fallback: index.html`, `ssr = false`).
-- **Tailwind CSS v4** with a small token layer; **anime.js** for animation.
+- **Tailwind CSS v4** with a small token layer; **anime.js** only in the dormant login scene.
 - **Biome** for lint/format; **Vitest** (unit) and **Playwright** (e2e).
 - **Paraglide (inlang)** for i18n (en/de/zh/ja).
 - **NATS** over WebSocket for control/serial transport; **ConnectRPC** for auth.

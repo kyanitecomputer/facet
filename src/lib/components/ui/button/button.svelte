@@ -3,7 +3,7 @@ import type {
 	HTMLAnchorAttributes,
 	HTMLButtonAttributes,
 } from "svelte/elements";
-import type { WithElementRef } from "$lib/utils";
+import type { WithElementRef } from "#lib/utils.ts";
 
 export type ButtonVariant = "default" | "outline" | "ghost" | "destructive";
 export type ButtonSize = "sm" | "md" | "icon";
@@ -18,7 +18,7 @@ export type ButtonProps = WithElementRef<
 </script>
 
 <script lang="ts">
-import { cn } from "$lib/utils";
+import { cn } from "#lib/utils.ts";
 
 let {
 	variant = "default",

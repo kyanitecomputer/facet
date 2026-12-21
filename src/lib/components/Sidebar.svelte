@@ -1,15 +1,15 @@
 <script lang="ts">
+import { getSession } from "#lib/auth/auth.svelte.ts";
+import LanguageSwitcher from "#lib/components/LanguageSwitcher.svelte";
+import StatusBadge from "#lib/components/StatusBadge.svelte";
+import ThemeToggle from "#lib/components/ThemeToggle.svelte";
+import { Button } from "#lib/components/ui/index.ts";
+import { signOut as disconnectSession } from "#lib/connection.ts";
+import { getMockScenarioName } from "#lib/nats.svelte.ts";
+import { navSections } from "#lib/nav.ts";
+import { m } from "#lib/paraglide/messages.js";
 import { goto } from "$app/navigation";
 import { page } from "$app/state";
-import { getSession } from "$lib/auth/auth.svelte";
-import LanguageSwitcher from "$lib/components/LanguageSwitcher.svelte";
-import StatusBadge from "$lib/components/StatusBadge.svelte";
-import ThemeToggle from "$lib/components/ThemeToggle.svelte";
-import { Button } from "$lib/components/ui";
-import { signOut as disconnectSession } from "$lib/connection";
-import { getMockScenarioName } from "$lib/nats.svelte";
-import { navSections } from "$lib/nav";
-import { m } from "$lib/paraglide/messages.js";
 
 function isActive(href: string): boolean {
 	const path = page.url.pathname;

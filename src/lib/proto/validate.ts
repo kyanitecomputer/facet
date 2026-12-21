@@ -10,7 +10,7 @@
  * (protoc-gen-es output, `include_imports` so the buf.validate rules are
  * compiled into the descriptors). Usage:
  *
- *   import { getValidator } from "$lib/proto/validate";
+ *   import { getValidator } from "#lib/proto/validate.ts";
  *   import { SensorReadingSchema } from "@kyanite/schema/schema/v1/sensor_pb";
  *   const result = getValidator().validate(SensorReadingSchema, message);
  *   if (result.kind !== "valid") { ...handle result.violations... }

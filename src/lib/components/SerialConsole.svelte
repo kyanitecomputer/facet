@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
-import { openSerial, type SerialSession } from "$lib/data/serial";
+import { openSerial, type SerialSession } from "#lib/data/serial.ts";
 
 interface Props {
 	/** Node whose serial console to attach. Omit for a local design-mode echo. */

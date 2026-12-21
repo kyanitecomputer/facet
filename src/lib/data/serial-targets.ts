@@ -12,9 +12,9 @@ import {
 	ListSerialTargetsResponseSchema,
 	type SerialTarget,
 } from "@kyanite/schema/schema/v1/node_pb";
-import { getTransport } from "$lib/nats.svelte";
-import type { TransportPort } from "$lib/transport/port";
-import { requestSubjects } from "$lib/transport/subjects";
+import { getTransport } from "#lib/nats.svelte.ts";
+import type { TransportPort } from "#lib/transport/port.ts";
+import { requestSubjects } from "#lib/transport/subjects.ts";
 
 /** Request the serial console endpoints for `nodeId` (empty on failure). */
 export async function fetchSerialTargets(

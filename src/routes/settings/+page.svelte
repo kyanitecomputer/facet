@@ -3,10 +3,10 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { UserRole } from "@kyanite/schema/schema/v1/auth_pb";
 import { AddressMode } from "@kyanite/schema/schema/v1/settings_pb";
 import Trash2 from "@lucide/svelte/icons/trash-2";
-import LanguageSwitcher from "$lib/components/LanguageSwitcher.svelte";
-import PageHeader from "$lib/components/PageHeader.svelte";
-import Panel from "$lib/components/Panel.svelte";
-import { Badge, Button } from "$lib/components/ui";
+import LanguageSwitcher from "#lib/components/LanguageSwitcher.svelte";
+import PageHeader from "#lib/components/PageHeader.svelte";
+import Panel from "#lib/components/Panel.svelte";
+import { Badge, Button } from "#lib/components/ui/index.ts";
 import {
 	createUser,
 	deleteUser,
@@ -18,10 +18,10 @@ import {
 	setServiceSettings,
 	setTimeSettings,
 	setUserRole,
-} from "$lib/data/settings.svelte";
-import { m } from "$lib/paraglide/messages.js";
-import { runningInTauri } from "$lib/tauri";
-import { telemetryEnabled } from "$lib/telemetry/otel";
+} from "#lib/data/settings.svelte.ts";
+import { m } from "#lib/paraglide/messages.js";
+import { runningInTauri } from "#lib/tauri.ts";
+import { telemetryEnabled } from "#lib/telemetry/otel.ts";
 
 const settings = $derived(getSettings());
 const users = $derived(getUsers());

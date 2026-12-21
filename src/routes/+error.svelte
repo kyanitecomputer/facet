@@ -1,7 +1,7 @@
 <script lang="ts">
+import { Button } from "#lib/components/ui/index.ts";
+import { m } from "#lib/paraglide/messages.js";
 import { page } from "$app/state";
-import { Button } from "$lib/components/ui";
-import { m } from "$lib/paraglide/messages.js";
 </script>
 
 <svelte:head>

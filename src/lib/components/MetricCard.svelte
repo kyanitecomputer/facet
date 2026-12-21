@@ -1,10 +1,10 @@
 <script lang="ts">
 import Star from "@lucide/svelte/icons/star";
-import { Card } from "$lib/components/ui";
-import { isFavorite, toggleFavorite } from "$lib/dashboard.svelte";
-import type { Metric, MetricStatus } from "$lib/data/metrics";
-import { m } from "$lib/paraglide/messages.js";
-import { cn } from "$lib/utils";
+import { Card } from "#lib/components/ui/index.ts";
+import { isFavorite, toggleFavorite } from "#lib/dashboard.svelte.ts";
+import type { Metric, MetricStatus } from "#lib/data/metrics.ts";
+import { m } from "#lib/paraglide/messages.js";
+import { cn } from "#lib/utils.ts";
 
 let { metric }: { metric: Metric } = $props();
 

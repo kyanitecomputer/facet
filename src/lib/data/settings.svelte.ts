@@ -34,9 +34,9 @@ import {
 	type SystemSettings,
 	type TimeSettingsSchema,
 } from "@kyanite/schema/schema/v1/settings_pb";
-import { getTransport } from "$lib/nats.svelte";
-import type { TransportPort } from "$lib/transport/port";
-import { requestSubjects } from "$lib/transport/subjects";
+import { getTransport } from "#lib/nats.svelte.ts";
+import type { TransportPort } from "#lib/transport/port.ts";
+import { requestSubjects } from "#lib/transport/subjects.ts";
 
 let settings = $state<SystemSettings | null>(null);
 let users = $state<User[]>([]);

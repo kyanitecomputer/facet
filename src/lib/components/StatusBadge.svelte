@@ -1,8 +1,8 @@
 <script lang="ts">
-import { Badge, type BadgeVariant } from "$lib/components/ui";
-import type { ConnectionStatus } from "$lib/nats.svelte";
-import { getStatus } from "$lib/nats.svelte";
-import { m } from "$lib/paraglide/messages.js";
+import { Badge, type BadgeVariant } from "#lib/components/ui/index.ts";
+import type { ConnectionStatus } from "#lib/nats.svelte.ts";
+import { getStatus } from "#lib/nats.svelte.ts";
+import { m } from "#lib/paraglide/messages.js";
 
 const status = $derived(getStatus());
 

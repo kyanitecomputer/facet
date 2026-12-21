@@ -1,8 +1,8 @@
 <script lang="ts">
-import MetricCard from "$lib/components/MetricCard.svelte";
-import PageHeader from "$lib/components/PageHeader.svelte";
-import { metricGroups, metrics } from "$lib/data/metrics";
-import { m } from "$lib/paraglide/messages.js";
+import MetricCard from "#lib/components/MetricCard.svelte";
+import PageHeader from "#lib/components/PageHeader.svelte";
+import { metricGroups, metrics } from "#lib/data/metrics.ts";
+import { m } from "#lib/paraglide/messages.js";
 
 const groups = metricGroups.map((group) => ({
 	group,

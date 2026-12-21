@@ -20,7 +20,7 @@ import {
 	createRouterTransport,
 } from "@connectrpc/connect";
 import { AuthService, UserRole } from "@kyanite/schema/schema/v1/auth_pb";
-import type { AuthClient } from "$lib/transport/connect";
+import type { AuthClient } from "#lib/transport/connect.ts";
 
 /** Access-token lifetime handed out by the mock (5 minutes). */
 const TOKEN_TTL_MS = 5 * 60 * 1000;

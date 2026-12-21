@@ -2,16 +2,16 @@
 import type { SerialTarget } from "@kyanite/schema/schema/v1/node_pb";
 import Keyboard from "@lucide/svelte/icons/keyboard";
 import Maximize from "@lucide/svelte/icons/maximize";
-import PageHeader from "$lib/components/PageHeader.svelte";
-import Panel from "$lib/components/Panel.svelte";
-import SerialConsole from "$lib/components/SerialConsole.svelte";
-import { Button } from "$lib/components/ui";
-import VirtualKeyboard from "$lib/components/VirtualKeyboard.svelte";
-import VncScreen from "$lib/components/VncScreen.svelte";
-import { getNodes, loadInventory } from "$lib/data/fabric.svelte";
-import { fetchSerialTargets } from "$lib/data/serial-targets";
-import { m } from "$lib/paraglide/messages.js";
-import { resolveKvmUrl } from "$lib/transport/kvm";
+import PageHeader from "#lib/components/PageHeader.svelte";
+import Panel from "#lib/components/Panel.svelte";
+import SerialConsole from "#lib/components/SerialConsole.svelte";
+import { Button } from "#lib/components/ui/index.ts";
+import VirtualKeyboard from "#lib/components/VirtualKeyboard.svelte";
+import VncScreen from "#lib/components/VncScreen.svelte";
+import { getNodes, loadInventory } from "#lib/data/fabric.svelte.ts";
+import { fetchSerialTargets } from "#lib/data/serial-targets.ts";
+import { m } from "#lib/paraglide/messages.js";
+import { resolveKvmUrl } from "#lib/transport/kvm.ts";
 
 let keyboardOpen = $state(false);
 

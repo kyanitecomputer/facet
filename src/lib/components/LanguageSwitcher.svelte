@@ -1,8 +1,8 @@
 <script lang="ts">
 import Languages from "@lucide/svelte/icons/languages";
-import { activeLocale, switchLocale } from "$lib/i18n.svelte";
-import { m } from "$lib/paraglide/messages.js";
-import { type Locale, locales } from "$lib/paraglide/runtime";
+import { activeLocale, switchLocale } from "#lib/i18n.svelte.ts";
+import { m } from "#lib/paraglide/messages.js";
+import { type Locale, locales } from "#lib/paraglide/runtime.js";
 
 const localeNames: Record<Locale, string> = {
 	en: "English",

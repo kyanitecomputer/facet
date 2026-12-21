@@ -11,7 +11,7 @@ export interface TimeSeriesSeries {
 <script lang="ts">
 import { untrack } from "svelte";
 import uPlot from "uplot";
-import { cn } from "$lib/utils";
+import { cn } from "#lib/utils.ts";
 import "uplot/dist/uPlot.min.css";
 
 interface Props {

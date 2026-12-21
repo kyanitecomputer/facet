@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createMockTransport, rackMixed, vega } from "$lib/mock";
+import { createMockTransport, rackMixed, vega } from "#lib/mock/index.ts";
 import { fetchSerialTargets } from "./serial-targets";
 
 describe("fetchSerialTargets", () => {

@@ -3,7 +3,7 @@ import {
 	type Locale,
 	overwriteGetLocale,
 	setLocale as runtimeSetLocale,
-} from "$lib/paraglide/runtime";
+} from "#lib/paraglide/runtime.js";
 
 // Resolve the initial locale through the configured strategies
 // (cookie → preferredLanguage → baseLocale) BEFORE we take over getLocale().

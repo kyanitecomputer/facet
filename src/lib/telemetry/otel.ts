@@ -12,17 +12,9 @@
  */
 
 import { type Tracer, trace } from "@opentelemetry/api";
-import { ZoneContextManager } from "@opentelemetry/context-zone";
-import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
-import { registerInstrumentations } from "@opentelemetry/instrumentation";
-import { DocumentLoadInstrumentation } from "@opentelemetry/instrumentation-document-load";
-import { FetchInstrumentation } from "@opentelemetry/instrumentation-fetch";
-import { resourceFromAttributes } from "@opentelemetry/resources";
-import {
-	BatchSpanProcessor,
-	WebTracerProvider,
-} from "@opentelemetry/sdk-trace-web";
-import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";
+import { DocumentLoadInstrumentation } from "@opentelemetry/browser-instrumentation/experimental/document-load";
+import { FetchInstrumentation } from "@opentelemetry/browser-instrumentation/experimental/fetch";
+import { startTracesSdk } from "@opentelemetry/browser-sdk/traces";
 import {
 	PUBLIC_OTEL_ENABLED,
 	PUBLIC_OTEL_EXPORTER_OTLP_ENDPOINT,
@@ -47,23 +39,16 @@ export function initTelemetry(): void {
 	started = true;
 
 	const endpoint = PUBLIC_OTEL_EXPORTER_OTLP_ENDPOINT;
-	const exporter = new OTLPTraceExporter({ url: endpoint });
-
-	const provider = new WebTracerProvider({
-		resource: resourceFromAttributes({
-			[ATTR_SERVICE_NAME]: PUBLIC_OTEL_SERVICE_NAME,
-		}),
-		spanProcessors: [new BatchSpanProcessor(exporter)],
+	const { tracerProvider } = startTracesSdk({
+		serviceName: PUBLIC_OTEL_SERVICE_NAME,
+		exportConfig: { url: endpoint },
 	});
+	if (!tracerProvider) return;
 
-	provider.register({ contextManager: new ZoneContextManager() });
-
-	registerInstrumentations({
-		instrumentations: [
-			new DocumentLoadInstrumentation(),
-			// Avoid tracing the exporter's own requests to prevent feedback loops.
-			new FetchInstrumentation({ ignoreUrls: [endpoint] }),
-		],
+	new DocumentLoadInstrumentation().enable({ tracerProvider });
+	// Avoid tracing the exporter's own requests to prevent feedback loops.
+	new FetchInstrumentation({ ignoreUrls: [endpoint] }).enable({
+		tracerProvider,
 	});
 }
 
