@@ -19,6 +19,7 @@ import { getTransport } from "#lib/nats.svelte.ts";
 import { getValidator } from "#lib/proto/validate.ts";
 import type { Subscription, TransportPort } from "#lib/transport/port.ts";
 import { SessionEndedError } from "#lib/transport/session-transport.ts";
+import { sensorKey } from "./capabilities";
 
 let nodes = $state<NodeSummary[]>([]);
 let inventoryError = $state<string | null>(null);
@@ -75,31 +76,36 @@ export interface SensorSeries {
 let telemetry = $state<Record<string, SensorSeries>>({});
 let telemetrySub: Subscription | null = null;
 
-/** Reactive sample buffer for a sensor id (e.g. "cpu"), or undefined. */
-export function getSensor(sensorId: string): SensorSeries | undefined {
-	return telemetry[sensorId];
+/** Reactive sample buffer for a node's sensor (e.g. "bmc-7", "cpu"), or undefined. */
+export function getSensor(
+	nodeId: string,
+	sensorId: string,
+): SensorSeries | undefined {
+	return telemetry[sensorKey(nodeId, sensorId)];
 }
 
 /**
  * Subscribe to a telemetry subject and buffer decoded `SensorReading`s per
- * sensor id. Idempotent: a no-op if already subscribed. Returns the handle.
+ * node and sensor. Idempotent: a no-op if already subscribed. Returns the
+ * handle, or null when there is no transport or it has no stream path.
  */
 export function startTelemetry(
 	subject = "telemetry.>",
 	transport: TransportPort | null = getTransport(),
 ): Subscription | null {
-	if (!transport || telemetrySub) return telemetrySub;
+	if (!transport?.streams || telemetrySub) return telemetrySub;
 
 	telemetrySub = transport.subscribe(subject, (payload) => {
 		const reading = fromBinary(SensorReadingSchema, payload);
 		const at = reading.timestamp
 			? Number(reading.timestamp.seconds)
 			: Math.floor(Date.now() / 1000);
-		const prev = telemetry[reading.sensorId] ?? { ts: [], values: [] };
+		const key = sensorKey(reading.nodeId, reading.sensorId);
+		const prev = telemetry[key] ?? { ts: [], values: [] };
 
 		telemetry = {
 			...telemetry,
-			[reading.sensorId]: {
+			[key]: {
 				ts: [...prev.ts, at].slice(-MAX_POINTS),
 				values: [...prev.values, reading.value].slice(-MAX_POINTS),
 			},

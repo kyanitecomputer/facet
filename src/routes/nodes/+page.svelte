@@ -3,6 +3,7 @@ import { NodeAvailability, NodeKind } from "@kyanite/schema/schema/v1/node_pb";
 import PageHeader from "#lib/components/PageHeader.svelte";
 import { Badge, type BadgeVariant } from "#lib/components/ui/index.ts";
 import { getNodes, loadInventory } from "#lib/data/fabric.svelte.ts";
+import { availabilityLabel, formatUptime } from "#lib/data/node-format.ts";
 import { isConnected } from "#lib/nats.svelte.ts";
 import { m } from "#lib/paraglide/messages.js";
 
@@ -20,26 +21,12 @@ const kindLabels: Record<NodeKind, string> = {
 	[NodeKind.RMC]: "RMC",
 };
 
-const availabilityLabels: Record<NodeAvailability, string> = {
-	[NodeAvailability.UNSPECIFIED]: m.node_availability_unknown(),
-	[NodeAvailability.ONLINE]: m.node_availability_online(),
-	[NodeAvailability.OFFLINE]: m.node_availability_offline(),
-	[NodeAvailability.DEGRADED]: m.node_availability_degraded(),
-};
-
 const availabilityVariant: Record<NodeAvailability, BadgeVariant> = {
 	[NodeAvailability.UNSPECIFIED]: "muted",
 	[NodeAvailability.ONLINE]: "ok",
 	[NodeAvailability.OFFLINE]: "error",
 	[NodeAvailability.DEGRADED]: "warn",
 };
-
-function formatUptime(seconds: bigint): string {
-	const total = Number(seconds);
-	const days = Math.floor(total / 86_400);
-	const hours = Math.floor((total % 86_400) / 3_600);
-	return days > 0 ? `${days}d ${hours}h` : `${hours}h`;
-}
 </script>
 
 <svelte:head>
@@ -72,7 +59,7 @@ function formatUptime(seconds: bigint): string {
 						<td class="px-4 py-2">{kindLabels[node.kind]}</td>
 						<td class="px-4 py-2">
 							<Badge variant={availabilityVariant[node.availability]}>
-								{availabilityLabels[node.availability]}
+								{availabilityLabel(node.availability)}
 							</Badge>
 						</td>
 						<td class="px-4 py-2 text-right tabular-nums">

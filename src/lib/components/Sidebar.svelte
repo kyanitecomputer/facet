@@ -4,9 +4,10 @@ import LanguageSwitcher from "#lib/components/LanguageSwitcher.svelte";
 import StatusBadge from "#lib/components/StatusBadge.svelte";
 import ThemeToggle from "#lib/components/ThemeToggle.svelte";
 import { Button } from "#lib/components/ui/index.ts";
-import { signOut as disconnectSession } from "#lib/connection.ts";
+import { signOut as disconnectSession, getTopology } from "#lib/connection.ts";
+import { getNodes } from "#lib/data/fabric.svelte.ts";
 import { getMockScenarioName } from "#lib/nats.svelte.ts";
-import { navSections } from "#lib/nav.ts";
+import { visibleNavSections } from "#lib/nav.ts";
 import { m } from "#lib/paraglide/messages.js";
 import { goto } from "$app/navigation";
 import { page } from "$app/state";
@@ -20,6 +21,8 @@ function isActive(href: string): boolean {
 // developer can see which scenario is live.
 const mockScenario = $derived(getMockScenarioName());
 const user = $derived(getSession());
+// What the discovered nodes support decides which sections the nav offers.
+const sections = $derived(visibleNavSections(getNodes(), getTopology()));
 
 async function signOut(): Promise<void> {
 	await disconnectSession();
@@ -39,7 +42,7 @@ async function signOut(): Promise<void> {
 	</div>
 
 	<nav class="flex-1 overflow-y-auto px-3 py-2">
-		{#each navSections as section (section.labelKey)}
+		{#each sections as section (section.labelKey)}
 			<p class="px-2 pb-2 pt-3 text-xs font-medium uppercase tracking-wide text-foreground-muted first:pt-0">
 				{m[section.labelKey]()}
 			</p>
