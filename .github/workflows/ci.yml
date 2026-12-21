@@ -9,11 +9,16 @@ name: CI
 on:
   push:
     branches: [main]
+  # Every PR, so stacked PRs get CI before their base reaches main.
   pull_request:
-    branches: [main]
 
 permissions:
   contents: read
+
+env:
+  # package.json takes @kyanite/schema from ../schema/gen/ts. Pinned, so that a
+  # facet commit always builds the same; the SBOM names it.
+  SCHEMA_COMMIT: f9ab3335ac3ac237480ae0957c8d4533898d0f1e
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -23,20 +28,21 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 26
 
-      # package.json takes @kyanite/schema from ../schema/gen/ts.
       - name: Fetch the schema package
-        run: git clone -q --depth 1 https://github.com/kyanitecomputer/schema.git ../schema
+        run: |
+          git clone -q https://github.com/kyanitecomputer/schema.git ../schema
+          git -C ../schema checkout -q --detach "$SCHEMA_COMMIT"
 
       - name: Enable Corepack (pnpm)
         run: corepack enable
 
-      - uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.pnpm-store
           key: ${{ runner.os }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
@@ -45,14 +51,36 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --store-dir ~/.pnpm-store
 
+      # Supply chain: no known high/critical advisory and no duplicate versions
+      # that dedupe would remove.
+      - name: Audit dependencies
+        run: pnpm audit --audit-level high
+
+      - name: Check for duplicate dependencies
+        run: pnpm dedupe --check --store-dir ~/.pnpm-store
+
       - name: Lint & format (Biome)
         run: pnpm lint
 
       - name: Type-check (svelte-check)
         run: pnpm check
 
+      # After svelte-kit sync (in check), which generates $app/tsconfig.
+      - name: Check dependency hygiene (fallow)
+        run: pnpm exec fallow dead-code --unused-deps --unlisted-deps --unresolved-imports --fail-on-issues
+
       - name: Build (static SPA)
         run: pnpm build
+
+      # facet-lock lists every resolved package, facet-bundled the ones whose
+      # code ships in the SPA (recorded by the build).
+      - name: SBOM (SPDX)
+        run: node scripts/sbom.ts sbom
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: sbom/
 
       - name: Install Playwright browser
         run: pnpm exec playwright install --with-deps chromium
@@ -68,14 +96,23 @@ jobs:
     # green when there are findings, as the bot approves only if every check is.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # fallow audit diffs against the base ref
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 26
+
+      # fallow resolves #lib/paraglide/* and $app/tsconfig, which install generates.
+      - name: Fetch the schema package
+        run: |
+          git clone -q https://github.com/kyanitecomputer/schema.git ../schema
+          git -C ../schema checkout -q --detach "$SCHEMA_COMMIT"
+
+      - name: Install dependencies
+        run: corepack enable && pnpm install --frozen-lockfile
 
       - name: Fallow audit
         continue-on-error: true
-        run: npx --yes fallow@2.101.0 audit
+        run: pnpm exec fallow audit

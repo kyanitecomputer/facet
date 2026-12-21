@@ -35,3 +35,6 @@ project.inlang/cache/
 
 # SBOMs written by scripts/sbom.ts
 /sbom/
+
+# fallow analysis cache
+/.fallow/

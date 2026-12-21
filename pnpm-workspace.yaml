@@ -11,19 +11,20 @@
 #   minimumReleaseAgeIgnoreMissingTime: false — refuse packages whose registry
 #     metadata lacks a publish time rather than waving them through.
 #
-# trustLockfile treats the committed pnpm-lock.yaml as the vetted baseline: its
-# existing entries install without re-checking the cooldown (the stack is pinned
-# to deliberately recent versions), while ANY change to the tree — a dependency
-# bump, a new package, a transitive resolution — is still gated by the rules
-# above. Reviewers must therefore scrutinise pnpm-lock.yaml diffs in every PR.
+#   trustLockfile: false — the rules also apply to what pnpm-lock.yaml already
+#     lists, so a frozen install in CI rejects a lockfile with a too-new version.
 minimumReleaseAge: 20160
 minimumReleaseAgeStrict: true
 minimumReleaseAgeIgnoreMissingTime: false
-trustLockfile: true
+trustLockfile: false
 
 # First-party schema package: exempt from the cooldown so local/published schema
 # iterations (currently a link: dep, later an npm/BSR release) are adopted
 # immediately. It is our own code, not third-party supply-chain surface.
+#
+# Security exception: when the fix for an advisory is younger than the
+# cooldown, add the package here with a comment naming the advisory (GHSA or
+# CVE) and the date, and remove the entry once that version is 14 days old.
 minimumReleaseAgeExclude:
   - "@kyanite/schema"
 
