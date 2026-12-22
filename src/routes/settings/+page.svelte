@@ -358,7 +358,7 @@ async function saveServices(event: SubmitEvent): Promise<void> {
 	</Panel>
 
 	<!-- Appliance -->
-	<Panel title={m.nav_section_system()}>
+	<Panel title={m.nav_system()}>
 		<div class="flex flex-col gap-6 p-4">
 			<div class="flex max-w-xs flex-col gap-2">
 				<span class="text-sm font-medium">{m.settings_language()}</span>

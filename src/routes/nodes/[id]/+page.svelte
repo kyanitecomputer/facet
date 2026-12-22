@@ -10,6 +10,7 @@ import { untrack } from "svelte";
 import PageHeader from "#lib/components/PageHeader.svelte";
 import Panel from "#lib/components/Panel.svelte";
 import { Badge, Button } from "#lib/components/ui/index.ts";
+import { getTopology } from "#lib/connection.ts";
 import {
 	getNodes,
 	getSensor,
@@ -161,7 +162,9 @@ function latestValue(sensorId: string, type: SensorType): string {
 	<title>{m.app_name()} · {node?.name ?? nodeId}</title>
 </svelte:head>
 
-<a href="/nodes" class="text-sm text-accent hover:underline">{m.node_detail_back()}</a>
+{#if getTopology() === "fabric"}
+	<a href="/nodes" class="text-sm text-accent hover:underline">{m.node_detail_back()}</a>
+{/if}
 
 <div class="mt-2">
 	<PageHeader title={node?.name ?? nodeId} subtitle={detail?.info?.model} />

@@ -7,7 +7,7 @@ import { Button } from "#lib/components/ui/index.ts";
 import { signOut as disconnectSession, getTopology } from "#lib/connection.ts";
 import { getNodes } from "#lib/data/fabric.svelte.ts";
 import { getMockScenarioName } from "#lib/nats.svelte.ts";
-import { visibleNavSections } from "#lib/nav.ts";
+import { visibleNavItems } from "#lib/nav.ts";
 import { m } from "#lib/paraglide/messages.js";
 import { goto } from "$app/navigation";
 import { page } from "$app/state";
@@ -21,8 +21,8 @@ function isActive(href: string): boolean {
 // developer can see which scenario is live.
 const mockScenario = $derived(getMockScenarioName());
 const user = $derived(getSession());
-// What the discovered nodes support decides which sections the nav offers.
-const sections = $derived(visibleNavSections(getNodes(), getTopology()));
+// What the discovered nodes support decides which items there are.
+const items = $derived(visibleNavItems(getNodes(), getTopology()));
 
 async function signOut(): Promise<void> {
 	await disconnectSession();
@@ -42,26 +42,21 @@ async function signOut(): Promise<void> {
 	</div>
 
 	<nav class="flex-1 overflow-y-auto px-3 py-2">
-		{#each sections as section (section.labelKey)}
-			<p class="px-2 pb-2 pt-3 text-xs font-medium uppercase tracking-wide text-foreground-muted first:pt-0">
-				{m[section.labelKey]()}
-			</p>
-			<ul class="flex flex-col gap-1">
-				{#each section.items as item (item.href)}
-					{@const Icon = item.icon}
-					<li>
-						<a
-							href={item.href}
-							aria-current={isActive(item.href) ? "page" : undefined}
-							class="flex items-center gap-3 rounded-md px-2 py-2 text-sm transition-colors hover:bg-surface aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground"
-						>
-							<Icon class="size-5" aria-hidden="true" />
-							<span>{m[item.labelKey]()}</span>
-						</a>
-					</li>
-				{/each}
-			</ul>
-		{/each}
+		<ul class="flex flex-col gap-1">
+			{#each items as item (item.label)}
+				{@const Icon = item.icon}
+				<li>
+					<a
+						href={item.href}
+						aria-current={isActive(item.href) ? "page" : undefined}
+						class="flex items-center gap-3 rounded-md px-2 py-2 text-sm transition-colors hover:bg-surface aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground"
+					>
+						<Icon class="size-5" aria-hidden="true" />
+						<span>{item.label()}</span>
+					</a>
+				</li>
+			{/each}
+		</ul>
 	</nav>
 
 	<div class="flex flex-col gap-2 border-t border-border px-5 py-4">
