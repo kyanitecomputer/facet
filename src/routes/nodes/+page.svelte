@@ -2,16 +2,26 @@
 import { NodeAvailability, NodeKind } from "@kyanite/schema/schema/v1/node_pb";
 import PageHeader from "#lib/components/PageHeader.svelte";
 import { Badge, type BadgeVariant } from "#lib/components/ui/index.ts";
+import { getTopology } from "#lib/connection.ts";
 import { getNodes, loadInventory } from "#lib/data/fabric.svelte.ts";
 import { availabilityLabel, formatUptime } from "#lib/data/node-format.ts";
 import { isConnected } from "#lib/nats.svelte.ts";
+import { nodeHref } from "#lib/nav.ts";
 import { m } from "#lib/paraglide/messages.js";
+import { goto } from "$app/navigation";
 
 $effect(() => {
 	if (isConnected()) void loadInventory();
 });
 
 const nodes = $derived(getNodes());
+
+// An embedded device is the only node: there is no list to show.
+$effect(() => {
+	if (getTopology() === "embedded" && nodes.length > 0) {
+		void goto(nodeHref(nodes[0].id), { replaceState: true });
+	}
+});
 
 const kindLabels: Record<NodeKind, string> = {
 	[NodeKind.UNSPECIFIED]: "—",

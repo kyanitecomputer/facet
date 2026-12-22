@@ -30,10 +30,10 @@ test("the dashboard is the device overview of the one node", async ({
 test("the nav hides what the device does not support", async ({ page }) => {
 	await signIn(page);
 
-	for (const label of ["Dashboard", "Nodes", "Settings"]) {
+	for (const label of ["Dashboard", "System", "Settings"]) {
 		await expect(page.getByRole("link", { name: label })).toBeVisible();
 	}
-	for (const label of ["Remote", "Monitoring", "Logs"]) {
+	for (const label of ["Nodes", "Remote", "Monitoring", "Logs"]) {
 		await expect(page.getByRole("link", { name: label })).toHaveCount(0);
 	}
 });
@@ -58,9 +58,9 @@ test("the node page shows the device's identity and its current power state", as
 	page,
 }) => {
 	await signIn(page);
-	await page.getByRole("link", { name: "Nodes" }).click();
-	await page.getByRole("link", { name: "mj11-bmc" }).click();
+	await page.getByRole("link", { name: "System" }).click();
 	await expect(page).toHaveURL(/\/nodes\/mj11-bmc$/);
+	await expect(page.getByText("Back to nodes")).toHaveCount(0);
 
 	await expect(page.getByText("MJ11-EC1")).toBeVisible();
 	await expect(page.getByText("Gigabyte")).toBeVisible();
@@ -86,9 +86,15 @@ test("settings load and save over ConnectRPC", async ({ page }) => {
 		.getByRole("button", { name: "Save" })
 		.click();
 
-	await page.getByRole("link", { name: "Nodes" }).click();
+	await page.getByRole("link", { name: "Dashboard" }).click();
 	await page.getByRole("link", { name: "Settings" }).click();
 	await expect(page.getByLabel("Hostname")).toHaveValue("bmc-lab");
+});
+
+test("the node list leads to the only device", async ({ page }) => {
+	await signIn(page);
+	await page.goto("/nodes");
+	await expect(page).toHaveURL(/\/nodes\/mj11-bmc$/);
 });
 
 test("users can be created and removed", async ({ page }) => {
@@ -163,11 +169,7 @@ test.describe("screenshots", () => {
 			await expect(page.getByText("1d 2h")).toBeVisible();
 			await shot("dashboard");
 
-			await page.getByRole("link", { name: "Nodes" }).click();
-			await expect(page.getByRole("link", { name: "mj11-bmc" })).toBeVisible();
-			await shot("nodes");
-
-			await page.getByRole("link", { name: "mj11-bmc" }).click();
+			await page.getByRole("link", { name: "System" }).click();
 			const power = page.locator("section", { hasText: "Power" });
 			await expect(power.getByText("On", { exact: true })).toBeVisible();
 			await shot("node-detail");

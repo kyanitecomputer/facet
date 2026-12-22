@@ -7,7 +7,7 @@ import {
 } from "@kyanite/schema/schema/v1/node_pb";
 import { SensorType } from "@kyanite/schema/schema/v1/sensor_pb";
 import { describe, expect, it } from "vitest";
-import { navItems, navSections, visibleNavSections } from "./nav";
+import { navItems, nodeHref, visibleNavItems } from "./nav";
 
 describe("navItems", () => {
 	it("exposes the control-plane routes in order", () => {
@@ -21,19 +21,27 @@ describe("navItems", () => {
 		]);
 	});
 
-	it("gives every item an icon and a message key", () => {
+	it("gives every item an icon and a label", () => {
 		for (const item of navItems) {
 			expect(item.icon.length).toBeGreaterThan(0);
-			expect(item.labelKey.length).toBeGreaterThan(0);
+			expect(item.label()).not.toBe("");
 		}
-	});
-
-	it("flattens every section item in order", () => {
-		expect(navItems).toEqual(navSections.flatMap((section) => section.items));
 	});
 });
 
-describe("visibleNavSections", () => {
+describe("nodeHref", () => {
+	it.each(["bmc-7", "bmc#1", "bmc/1", "50%", "bmc 1", "机架?"])(
+		"makes one path segment of %s, as the address bar shows it",
+		(id) => {
+			const { pathname, search, hash } = new URL(nodeHref(id), "http://bmc");
+			expect(pathname).toBe(nodeHref(id));
+			expect(decodeURIComponent(pathname.slice("/nodes/".length))).toBe(id);
+			expect(search + hash).toBe("");
+		},
+	);
+});
+
+describe("visibleNavItems", () => {
 	const caps = (c: MessageInitShape<typeof NodeCapabilitiesSchema>) =>
 		create(NodeSummarySchema, {
 			id: "n",
@@ -42,9 +50,7 @@ describe("visibleNavSections", () => {
 			capabilities: c,
 		});
 	const hrefs = (nodes: NodeSummary[], topology: "embedded" | "fabric") =>
-		visibleNavSections(nodes, topology).flatMap((s) =>
-			s.items.map((i) => i.href),
-		);
+		visibleNavItems(nodes, topology).map((i) => i.href);
 
 	it("shows only the unconditional items before the inventory arrives", () => {
 		expect(hrefs([], "embedded")).toEqual(["/", "/nodes", "/settings"]);
@@ -53,9 +59,14 @@ describe("visibleNavSections", () => {
 	it("hides remote and monitoring on a node that offers neither", () => {
 		expect(hrefs([caps({ powerControl: true })], "embedded")).toEqual([
 			"/",
-			"/nodes",
+			"/nodes/n",
 			"/settings",
 		]);
+	});
+
+	it("escapes the id of the only node", () => {
+		const node = create(NodeSummarySchema, { id: "bmc#1", name: "bmc" });
+		expect(hrefs([node], "embedded")).toContain("/nodes/bmc%231");
 	});
 
 	it("shows remote for KVM or serial, from any node", () => {
@@ -81,11 +92,10 @@ describe("visibleNavSections", () => {
 		expect(hrefs([caps({})], "embedded")).not.toContain("/logs");
 	});
 
-	it("drops a section that has no items left", () => {
-		const sections = visibleNavSections([caps({})], "embedded");
-		expect(sections.map((s) => s.labelKey)).toEqual([
-			"nav_section_operate",
-			"nav_section_system",
-		]);
+	it("calls the node list System and opens the device when embedded", () => {
+		const item = visibleNavItems([caps({})], "embedded")[1];
+		expect(item.href).toBe("/nodes/n");
+		expect(item.label()).toBe("System");
+		expect(hrefs([caps({})], "fabric")).toContain("/nodes");
 	});
 });
