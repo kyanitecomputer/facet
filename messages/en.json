@@ -245,5 +245,8 @@
 	"settings_theme": "Color scheme",
 	"theme_system": "System",
 	"theme_light": "Light",
-	"theme_dark": "Dark"
+	"theme_dark": "Dark",
+	"settings_leave": "Leaving this page discards them.",
+	"settings_leave_confirm": "Leave and discard",
+	"settings_leave_stay": "Stay"
 }

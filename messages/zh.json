@@ -245,5 +245,8 @@
 	"settings_theme": "配色方案",
 	"theme_system": "跟随系统",
 	"theme_light": "浅色",
-	"theme_dark": "深色"
+	"theme_dark": "深色",
+	"settings_leave": "离开此页面会丢弃这些更改。",
+	"settings_leave_confirm": "离开并放弃",
+	"settings_leave_stay": "留在此页"
 }

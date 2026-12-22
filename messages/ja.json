@@ -245,5 +245,8 @@
 	"settings_theme": "配色",
 	"theme_system": "システムに合わせる",
 	"theme_light": "ライト",
-	"theme_dark": "ダーク"
+	"theme_dark": "ダーク",
+	"settings_leave": "このページを離れると破棄されます。",
+	"settings_leave_confirm": "破棄して移動",
+	"settings_leave_stay": "このページに残る"
 }

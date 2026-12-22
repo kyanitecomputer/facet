@@ -245,5 +245,8 @@
 	"settings_theme": "Farbschema",
 	"theme_system": "System",
 	"theme_light": "Hell",
-	"theme_dark": "Dunkel"
+	"theme_dark": "Dunkel",
+	"settings_leave": "Beim Verlassen der Seite gehen sie verloren.",
+	"settings_leave_confirm": "Verlassen und verwerfen",
+	"settings_leave_stay": "Bleiben"
 }

@@ -11,6 +11,7 @@ import ThemeToggle from "#lib/components/ThemeToggle.svelte";
 import { Button, type ButtonProps } from "#lib/components/ui/index.ts";
 import { signOut as disconnectSession, getTopology } from "#lib/connection.ts";
 import { getNodes } from "#lib/data/fabric.svelte.ts";
+import { leaveWith } from "#lib/leave-guard.ts";
 import { getMockScenarioName } from "#lib/nats.svelte.ts";
 import { visibleNavItems } from "#lib/nav.ts";
 import { m } from "#lib/paraglide/messages.js";
@@ -103,7 +104,7 @@ async function signOut(): Promise<void> {
 			{#if user}
 				<div class="flex items-center justify-between gap-3">
 					<span class="truncate font-mono text-sm">{user.username}</span>
-					<Button variant="outline" size="sm" onclick={signOut}>
+					<Button variant="outline" size="sm" onclick={() => leaveWith(signOut)}>
 						{m.user_signout()}
 					</Button>
 				</div>

@@ -5,6 +5,7 @@ import { UserRole } from "@kyanite/schema/schema/v1/auth_pb";
 import { AddressMode } from "@kyanite/schema/schema/v1/settings_pb";
 import Trash2 from "@lucide/svelte/icons/trash-2";
 import { brand } from "#brand";
+import ConfirmDialog from "#lib/components/ConfirmDialog.svelte";
 import LanguageSwitcher from "#lib/components/LanguageSwitcher.svelte";
 import Notice from "#lib/components/Notice.svelte";
 import PageHeader from "#lib/components/PageHeader.svelte";
@@ -26,6 +27,7 @@ import {
 	setUserRole,
 } from "#lib/data/settings.svelte.ts";
 import { Draft } from "#lib/draft.svelte.ts";
+import { setLeaveGuard } from "#lib/leave-guard.ts";
 import { m } from "#lib/paraglide/messages.js";
 import { runningInTauri } from "#lib/tauri.ts";
 import {
@@ -34,6 +36,7 @@ import {
 	type ThemeChoice,
 } from "#lib/theme.svelte.ts";
 import { PUBLIC_OTEL_ENABLED } from "$app/env/public";
+import { beforeNavigate, goto } from "$app/navigation";
 
 const settings = $derived(getSettings());
 const users = $derived(getUsers());
@@ -116,6 +119,40 @@ const services = new Draft(
 	reloadSettings,
 	setServiceSettings,
 );
+
+const drafts = [time, network, services];
+const dirty = $derived(drafts.some((draft) => draft.changed.length > 0));
+
+// What the user was about to do, while asked about unsaved changes.
+let held = $state.raw<() => void>();
+
+beforeNavigate((navigation) => {
+	const { from, to, type, cancel } = navigation;
+	if (!dirty || (to && to.url.pathname === from?.url.pathname)) return;
+	cancel();
+	// Closing or reloading the tab: the browser asks.
+	if (type === "leave") return;
+	if (type === "popstate") {
+		// Ask once the browser is back on this page, where the delta counts from.
+		const { delta } = navigation;
+		const ask = () => {
+			held = () => history.go(delta);
+		};
+		addEventListener("popstate", ask, { once: true });
+	} else if (to) held = () => void goto(to.url);
+});
+
+$effect(() =>
+	setLeaveGuard((action) => {
+		if (dirty) held = action;
+		else action();
+	}),
+);
+
+function leave(): void {
+	for (const draft of drafts) draft.discard();
+	held?.();
+}
 
 function submit(draft: { save(): Promise<void> }) {
 	return (event: SubmitEvent) => {
@@ -431,3 +468,16 @@ async function submitNewUser(event: SubmitEvent): Promise<void> {
 		</div>
 	</div>
 </div>
+
+<ConfirmDialog
+	open={held !== undefined}
+	headline={m.settings_unsaved()}
+	confirmLabel={m.settings_leave_confirm()}
+	cancelLabel={m.settings_leave_stay()}
+	onconfirm={leave}
+	onclose={() => {
+		held = undefined;
+	}}
+>
+	{m.settings_leave()}
+</ConfirmDialog>
