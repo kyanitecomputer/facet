@@ -128,6 +128,28 @@ test("an edited setting is marked unsaved until it is discarded", async ({
 	await expect(form.getByRole("button", { name: "Save" })).toBeFocused();
 });
 
+test("the colour scheme can follow the system again", async ({ page }) => {
+	const html = page.locator("html");
+	await page.emulateMedia({ colorScheme: "light" });
+	await signIn(page);
+	await page.getByRole("button", { name: "Switch to dark theme" }).click();
+	await page.getByRole("link", { name: "Settings" }).click();
+	const scheme = page.getByLabel("Color scheme");
+	await expect(scheme).toHaveValue("dark");
+
+	await scheme.selectOption("System");
+	await expect(html).toHaveAttribute("data-theme", "light");
+	await page.reload();
+	await expect(scheme).toHaveValue("system");
+	await page.emulateMedia({ colorScheme: "dark" });
+	await expect(html).toHaveAttribute("data-theme", "dark");
+
+	await scheme.selectOption("Light");
+	await page.reload();
+	await expect(scheme).toHaveValue("light");
+	await expect(html).toHaveAttribute("data-theme", "light");
+});
+
 test("the node list leads to the only device", async ({ page }) => {
 	await signIn(page);
 	await page.goto("/nodes");

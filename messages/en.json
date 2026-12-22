@@ -241,5 +241,9 @@
 	"power_failed": "The power action failed.",
 	"power_unconfirmed": "The device did not answer, so the power action may still happen.",
 	"users_change_failed": "The user change failed.",
-	"settings_save_failed": "Saving failed, the changes are still here."
+	"settings_save_failed": "Saving failed, the changes are still here.",
+	"settings_theme": "Color scheme",
+	"theme_system": "System",
+	"theme_light": "Light",
+	"theme_dark": "Dark"
 }

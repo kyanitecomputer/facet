@@ -241,5 +241,9 @@
 	"power_failed": "Die Stromaktion ist fehlgeschlagen.",
 	"power_unconfirmed": "Das Gerät hat nicht geantwortet, die Stromaktion kann noch ausgeführt werden.",
 	"users_change_failed": "Die Benutzeränderung ist fehlgeschlagen.",
-	"settings_save_failed": "Speichern fehlgeschlagen, die Änderungen sind noch da."
+	"settings_save_failed": "Speichern fehlgeschlagen, die Änderungen sind noch da.",
+	"settings_theme": "Farbschema",
+	"theme_system": "System",
+	"theme_light": "Hell",
+	"theme_dark": "Dunkel"
 }

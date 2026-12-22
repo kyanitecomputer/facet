@@ -28,6 +28,11 @@ import {
 import { Draft } from "#lib/draft.svelte.ts";
 import { m } from "#lib/paraglide/messages.js";
 import { runningInTauri } from "#lib/tauri.ts";
+import {
+	getThemeChoice,
+	setThemeChoice,
+	type ThemeChoice,
+} from "#lib/theme.svelte.ts";
 import { PUBLIC_OTEL_ENABLED } from "$app/env/public";
 
 const settings = $derived(getSettings());
@@ -156,6 +161,12 @@ const sections = $derived([
 	},
 	{ id: "interface", label: m.settings_section_interface(), changed: false },
 ]);
+
+const themeOptions: { value: ThemeChoice; label: () => string }[] = [
+	{ value: "system", label: m.theme_system },
+	{ value: "light", label: m.theme_light },
+	{ value: "dark", label: m.theme_dark },
+];
 
 function splitList(value: string): string[] {
 	return value
@@ -402,6 +413,13 @@ async function submitNewUser(event: SubmitEvent): Promise<void> {
 			<Panel title={m.settings_section_interface()}>
 				<SettingRow label={m.settings_language()} control={false}>
 					<LanguageSwitcher />
+				</SettingRow>
+				<SettingRow label={m.settings_theme()}>
+					<select bind:value={getThemeChoice, setThemeChoice} class="field">
+						{#each themeOptions as option (option.value)}
+							<option value={option.value}>{option.label()}</option>
+						{/each}
+					</select>
 				</SettingRow>
 				<SettingRow label={m.settings_telemetry()} control={false}>
 					<span>{PUBLIC_OTEL_ENABLED ? m.settings_telemetry_on() : m.settings_telemetry_off()}</span>

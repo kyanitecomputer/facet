@@ -241,5 +241,9 @@
 	"power_failed": "电源操作失败。",
 	"power_unconfirmed": "设备未响应，电源操作仍可能执行。",
 	"users_change_failed": "用户更改失败。",
-	"settings_save_failed": "保存失败，更改仍保留。"
+	"settings_save_failed": "保存失败，更改仍保留。",
+	"settings_theme": "配色方案",
+	"theme_system": "跟随系统",
+	"theme_light": "浅色",
+	"theme_dark": "深色"
 }
