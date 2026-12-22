@@ -59,17 +59,17 @@ function press(cap: {
 }
 
 const baseKey =
-	"flex h-10 items-center justify-center rounded-md border border-border text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
+	"flex h-10 items-center justify-center border border-border-strong text-sm transition-colors";
 </script>
 
-<div class="rounded-lg border border-border bg-surface-muted p-3">
+<div class="border border-border bg-surface-muted p-3">
 	<div class="mb-3 flex items-center justify-between gap-2">
 		<label class="flex items-center gap-2 text-sm text-foreground-muted">
 			<span>{m.keyboard_layout()}</span>
 			<select
 				bind:value={selectedId}
 				aria-label={m.keyboard_layout()}
-				class="rounded-md border border-border bg-surface px-2 py-1 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+				class="field"
 			>
 				{#each layouts as l (l.id)}
 					<option value={l.id}>{l.name}</option>
@@ -78,28 +78,31 @@ const baseKey =
 		</label>
 	</div>
 
-	<div class="mx-auto flex max-w-3xl flex-col gap-1.5">
-		{#each layout.rows as row, rowIndex (rowIndex)}
-			<div class="flex gap-1.5">
-				{#each row as cap, capIndex (capIndex)}
-					<button
-						type="button"
-						onclick={() => press(cap)}
-						aria-pressed={cap.value === "Shift" ? shift : undefined}
-						style="flex: {cap.width ?? 1} 1 0; min-width: 2rem;"
-						class={cn(
-							baseKey,
-							cap.role === "mod"
-								? "bg-surface font-medium text-foreground-muted aria-pressed:bg-accent aria-pressed:text-accent-foreground"
-								: cap.role === "action"
-									? "bg-surface font-mono text-foreground-muted"
-									: "bg-surface font-mono hover:bg-accent/10 active:bg-accent/20",
-						)}
-					>
-						{capLabel(cap)}
-					</button>
-				{/each}
-			</div>
-		{/each}
+	<!-- The keys have a least width; on a phone the rows scroll. -->
+	<div class="overflow-x-auto p-1">
+		<div class="mx-auto flex w-full min-w-min max-w-3xl flex-col gap-1.5">
+			{#each layout.rows as row, rowIndex (rowIndex)}
+				<div class="flex gap-1.5">
+					{#each row as cap, capIndex (capIndex)}
+						<button
+							type="button"
+							onclick={() => press(cap)}
+							aria-pressed={cap.value === "Shift" ? shift : undefined}
+							style="flex: {cap.width ?? 1} 1 0; min-width: 2rem;"
+							class={cn(
+								baseKey,
+								cap.role === "mod"
+									? "bg-surface font-medium text-foreground-muted aria-pressed:bg-accent aria-pressed:text-accent-foreground"
+									: cap.role === "action"
+										? "bg-surface font-mono text-foreground-muted"
+										: "bg-surface font-mono hover:bg-hover active:bg-selected",
+							)}
+						>
+							{capLabel(cap)}
+						</button>
+					{/each}
+				</div>
+			{/each}
+		</div>
 	</div>
 </div>

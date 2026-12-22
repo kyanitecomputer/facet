@@ -13,6 +13,6 @@ let {
 > = $props();
 </script>
 
-<h3 bind:this={ref} class={cn("text-sm font-medium text-foreground-muted", className)} {...rest}>
+<h3 bind:this={ref} class={cn("text-sm text-foreground-subtle", className)} {...rest}>
 	{@render children?.()}
 </h3>

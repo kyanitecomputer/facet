@@ -48,6 +48,7 @@
 	"error_title": "出现错误",
 	"error_home": "返回概览",
 	"nav_system": "系统",
+	"nav_menu": "菜单",
 	"nav_dashboard": "仪表板",
 	"nav_remote": "远程控制",
 	"nav_monitoring": "监控",
@@ -231,5 +232,14 @@
 	"system_section": "系统",
 	"system_manufacturer": "制造商",
 	"login_session_expired": "您的会话已结束，请重新登录。",
-	"login_logout_unconfirmed": "设备未确认退出登录，您的会话可能仍然有效。"
+	"login_logout_unconfirmed": "设备未确认退出登录，您的会话可能仍然有效。",
+	"settings_unsaved": "未保存的更改",
+	"settings_no_changes": "没有未保存的更改",
+	"settings_discard": "放弃",
+	"settings_section_interface": "此界面",
+	"load_error": "无法加载此页面的数据。",
+	"power_failed": "电源操作失败。",
+	"power_unconfirmed": "设备未响应，电源操作仍可能执行。",
+	"users_change_failed": "用户更改失败。",
+	"settings_save_failed": "保存失败，更改仍保留。"
 }

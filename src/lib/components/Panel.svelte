@@ -14,14 +14,14 @@ let { title, children, actions, class: className }: Props = $props();
 
 <section
 	class={cn(
-		"flex min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-surface-muted",
+		"flex min-h-0 flex-col",
 		className,
 	)}
 >
 	<header
-		class="flex items-center justify-between gap-2 border-b border-border bg-surface px-3 py-2"
+		class="flex items-center justify-between gap-2 border-b-2 border-border-strong px-0.5 py-1.5"
 	>
-		<h2 class="text-sm font-medium">{title}</h2>
+		<h2 class="font-bold">{title}</h2>
 		{#if actions}
 			<div class="flex items-center gap-1">{@render actions()}</div>
 		{/if}

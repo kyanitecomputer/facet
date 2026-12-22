@@ -25,7 +25,7 @@ function onchange(event: Event) {
 		value={activeLocale()}
 		{onchange}
 		aria-label={m.settings_language()}
-		class="rounded-md border border-border bg-surface px-2 py-1.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+		class="field"
 	>
 		{#each locales as locale (locale)}
 			<option value={locale}>{localeNames[locale]}</option>

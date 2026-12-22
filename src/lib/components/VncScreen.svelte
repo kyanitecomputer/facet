@@ -54,7 +54,7 @@ $effect(() => {
 });
 </script>
 
-<div class="relative h-full w-full bg-[oklch(0.16_0.02_264)] {className}">
+<div class="relative h-full w-full bg-terminal {className}">
 	<!-- noVNC mounts its canvas here once a session is created. -->
 	<div bind:this={host} class="h-full w-full"></div>
 

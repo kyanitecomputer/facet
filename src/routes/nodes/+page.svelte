@@ -1,10 +1,15 @@
 <script lang="ts">
 import { NodeAvailability, NodeKind } from "@kyanite/schema/schema/v1/node_pb";
 import { brand } from "#brand";
+import Notice from "#lib/components/Notice.svelte";
 import PageHeader from "#lib/components/PageHeader.svelte";
-import { Badge, type BadgeVariant } from "#lib/components/ui/index.ts";
+import { Badge, type BadgeVariant, Table } from "#lib/components/ui/index.ts";
 import { getTopology } from "#lib/connection.ts";
-import { getNodes, loadInventory } from "#lib/data/fabric.svelte.ts";
+import {
+	getInventoryError,
+	getNodes,
+	loadInventory,
+} from "#lib/data/fabric.svelte.ts";
 import { availabilityLabel, formatUptime } from "#lib/data/node-format.ts";
 import { isConnected } from "#lib/nats.svelte.ts";
 import { nodeHref } from "#lib/nav.ts";
@@ -17,9 +22,12 @@ $effect(() => {
 
 const nodes = $derived(getNodes());
 
-// An embedded device is the only node: there is no list to show.
+// An embedded device is the only node: this page only waits for it.
+const embedded = getTopology() === "embedded";
+const title = $derived(embedded ? m.nav_system() : m.nodes_title());
+
 $effect(() => {
-	if (getTopology() === "embedded" && nodes.length > 0) {
+	if (embedded && nodes.length > 0) {
 		void goto(nodeHref(nodes[0].id), { replaceState: true });
 	}
 });
@@ -41,44 +49,46 @@ const availabilityVariant: Record<NodeAvailability, BadgeVariant> = {
 </script>
 
 <svelte:head>
-	<title>{brand.name} · {m.nodes_title()}</title>
+	<title>{brand.name} · {title}</title>
 </svelte:head>
 
-<PageHeader title={m.nodes_title()} />
+<PageHeader {title} />
 
-{#if nodes.length === 0}
-	<div class="rounded-lg border border-dashed border-border p-10 text-center text-foreground-muted">
+{#if nodes.length === 0 && getInventoryError()}
+	<Notice tone="error" headline={m.load_error()} role="alert" />
+{:else if embedded}
+	<p class="text-foreground-muted">{m.node_detail_loading()}</p>
+{:else if nodes.length === 0}
+	<div class="border border-dashed border-border-strong p-10 text-center text-foreground-muted">
 		{m.nodes_empty()}
 	</div>
 {:else}
-	<div class="overflow-hidden rounded-lg border border-border">
-		<table class="w-full text-sm">
-			<thead class="bg-surface-muted text-left text-foreground-muted">
+	<Table>
+		<thead>
+			<tr>
+				<th>{m.nodes_col_name()}</th>
+				<th>{m.nodes_col_kind()}</th>
+				<th>{m.nodes_col_availability()}</th>
+				<th class="text-right">{m.nodes_col_uptime()}</th>
+			</tr>
+		</thead>
+		<tbody>
+			{#each nodes as node (node.id)}
 				<tr>
-					<th class="px-4 py-2 font-medium">{m.nodes_col_name()}</th>
-					<th class="px-4 py-2 font-medium">{m.nodes_col_kind()}</th>
-					<th class="px-4 py-2 font-medium">{m.nodes_col_availability()}</th>
-					<th class="px-4 py-2 text-right font-medium">{m.nodes_col_uptime()}</th>
+					<td class="font-medium">
+						<a href={nodeHref(node.id)} class="font-mono text-accent underline underline-offset-2 hover:text-accent-hover">{node.name}</a>
+					</td>
+					<td>{kindLabels[node.kind]}</td>
+					<td>
+						<Badge variant={availabilityVariant[node.availability]}>
+							{availabilityLabel(node.availability)}
+						</Badge>
+					</td>
+					<td class="text-right font-mono tabular-nums">
+						{formatUptime(node.uptimeSeconds)}
+					</td>
 				</tr>
-			</thead>
-			<tbody>
-				{#each nodes as node (node.id)}
-					<tr class="border-t border-border hover:bg-surface-muted">
-						<td class="px-4 py-2 font-medium">
-							<a href="/nodes/{node.id}" class="text-accent hover:underline">{node.name}</a>
-						</td>
-						<td class="px-4 py-2">{kindLabels[node.kind]}</td>
-						<td class="px-4 py-2">
-							<Badge variant={availabilityVariant[node.availability]}>
-								{availabilityLabel(node.availability)}
-							</Badge>
-						</td>
-						<td class="px-4 py-2 text-right tabular-nums">
-							{formatUptime(node.uptimeSeconds)}
-						</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
-	</div>
+			{/each}
+		</tbody>
+	</Table>
 {/if}

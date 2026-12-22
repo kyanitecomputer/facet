@@ -19,12 +19,12 @@ let session: SerialSession | null = null;
 const encoder = new TextEncoder();
 
 // A dark console reads as a terminal in both app themes; the surrounding panel
-// chrome already adapts to light/dark.
+// chrome already adapts to light/dark. The background is `--color-terminal`.
 const theme = {
-	background: "#0b0f17",
-	foreground: "#cdd6e6",
-	cursor: "#7aa2f7",
-	selectionBackground: "#28324a",
+	background: "#111316",
+	foreground: "#e8ebef",
+	cursor: "#75b0ff",
+	selectionBackground: "#3d4550",
 };
 
 /**

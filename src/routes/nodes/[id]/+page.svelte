@@ -8,9 +8,12 @@ import {
 import Trash2 from "@lucide/svelte/icons/trash-2";
 import { untrack } from "svelte";
 import { brand } from "#brand";
+import ConfirmDialog from "#lib/components/ConfirmDialog.svelte";
+import Facts from "#lib/components/Facts.svelte";
+import Notice from "#lib/components/Notice.svelte";
 import PageHeader from "#lib/components/PageHeader.svelte";
 import Panel from "#lib/components/Panel.svelte";
-import { Badge, Button } from "#lib/components/ui/index.ts";
+import { Badge, Button, Table } from "#lib/components/ui/index.ts";
 import { getTopology } from "#lib/connection.ts";
 import {
 	getNodes,
@@ -20,7 +23,7 @@ import {
 } from "#lib/data/fabric.svelte.ts";
 import { formatMetricValue } from "#lib/data/metric-tiles.ts";
 import { formatUptime } from "#lib/data/node-format.ts";
-import { resetNode } from "#lib/data/power.ts";
+import { isUnanswered, resetNode } from "#lib/data/power.ts";
 import {
 	clearSwitch,
 	deleteVlan,
@@ -46,6 +49,7 @@ import {
 	stpStateLabel,
 } from "#lib/data/switch-labels.ts";
 import { fetchSystem } from "#lib/data/system.ts";
+import { systemFacts } from "#lib/data/system-facts.ts";
 import { m } from "#lib/paraglide/messages.js";
 import { page } from "$app/state";
 
@@ -69,22 +73,30 @@ const powerActions: { type: ResetType; label: () => string }[] = [
 	{ type: ResetType.GRACEFUL_RESTART, label: () => m.power_action_restart() },
 	{ type: ResetType.FORCE_OFF, label: () => m.power_action_force_off() },
 ];
-const powerStateLabel: Record<PowerState, string> = {
+const powerStateLabel = $derived<Record<PowerState, string>>({
 	[PowerState.UNSPECIFIED]: m.power_state_unknown(),
 	[PowerState.ON]: m.power_state_on(),
 	[PowerState.OFF]: m.power_state_off(),
 	[PowerState.POWERING_ON]: m.power_state_transition(),
 	[PowerState.POWERING_OFF]: m.power_state_transition(),
 	[PowerState.PAUSED]: m.power_state_paused(),
-};
+});
 let powerState = $state<PowerState>(PowerState.UNSPECIFIED);
 let pendingReset = $state<ResetType | null>(null);
+let resetError = $state<string>();
 let system = $state<ManagedSystem | null>(null);
+const pendingLabel = $derived(
+	powerActions.find((a) => a.type === pendingReset)?.label() ?? "",
+);
 
 async function confirmReset(): Promise<void> {
 	if (pendingReset === null) return;
-	powerState = await resetNode(nodeId, pendingReset);
-	pendingReset = null;
+	resetError = undefined;
+	try {
+		powerState = await resetNode(nodeId, pendingReset);
+	} catch (err) {
+		resetError = isUnanswered(err) ? m.power_unconfirmed() : m.power_failed();
+	}
 }
 
 // Inventory feeds the node identity + capabilities; load it if not present.
@@ -164,25 +176,23 @@ function latestValue(sensorId: string, type: SensorType): string {
 </svelte:head>
 
 {#if getTopology() === "fabric"}
-	<a href="/nodes" class="text-sm text-accent hover:underline">{m.node_detail_back()}</a>
+	<a href="/nodes" class="mb-2 block w-fit text-sm text-accent underline underline-offset-2 hover:text-accent-hover">{m.node_detail_back()}</a>
 {/if}
 
-<div class="mt-2">
-	<PageHeader title={node?.name ?? nodeId} subtitle={detail?.info?.model} />
-</div>
+<PageHeader title={node?.name ?? nodeId} subtitle={detail?.info?.model} />
 
 {#if nodes.length > 0 && !node}
 	<p class="text-foreground-muted">{m.node_detail_not_found()}</p>
 {:else if node}
-	<div class="flex flex-col gap-4">
+	<div class="flex flex-col gap-7">
 		<!-- Monitoring: one live tile per advertised metric (omitted if none). -->
 		{#if metrics.length > 0}
 			<Panel title={m.node_detail_section_monitoring()}>
 				<div class="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3">
 					{#each metrics as metric (metric.id)}
-						<div class="rounded-lg border border-border p-3">
+						<div class="border border-border bg-surface-muted p-3">
 							<div class="text-sm text-foreground-muted">{metric.label}</div>
-							<div class="text-2xl font-semibold tabular-nums">
+							<div class="font-mono text-2xl font-semibold tabular-nums">
 								{latestValue(metric.id, metric.type)}
 								<span class="text-sm font-normal text-foreground-muted">{metric.unit}</span>
 							</div>
@@ -195,24 +205,7 @@ function latestValue(sensorId: string, type: SensorType): string {
 		<!-- Identity as the node reports it (GetSystem). -->
 		{#if system && (system.manufacturer || system.model || system.serialNumber || system.firmwareVersion)}
 			<Panel title={m.system_section()}>
-				<dl class="grid grid-cols-2 gap-x-6 gap-y-2 p-4 text-sm sm:grid-cols-4">
-					<div>
-						<dt class="text-foreground-muted">{m.system_manufacturer()}</dt>
-						<dd>{system.manufacturer || "—"}</dd>
-					</div>
-					<div>
-						<dt class="text-foreground-muted">{m.switch_info_model()}</dt>
-						<dd>{system.model || "—"}</dd>
-					</div>
-					<div>
-						<dt class="text-foreground-muted">{m.switch_info_serial()}</dt>
-						<dd class="font-mono">{system.serialNumber || "—"}</dd>
-					</div>
-					<div>
-						<dt class="text-foreground-muted">{m.switch_info_firmware()}</dt>
-						<dd>{system.firmwareVersion || "—"}</dd>
-					</div>
-				</dl>
+				<Facts facts={systemFacts(system)} />
 			</Panel>
 		{/if}
 
@@ -226,37 +219,34 @@ function latestValue(sensorId: string, type: SensorType): string {
 							{powerStateLabel[powerState]}
 						</Badge>
 					</div>
-					{#if pendingReset === null}
-						<div class="flex flex-wrap gap-2">
-							{#each powerActions as action (action.type)}
-								<Button
-									variant="outline"
-									size="sm"
-									onclick={() => {
-										pendingReset = action.type;
-									}}
-								>
-									{action.label()}
-								</Button>
-							{/each}
-						</div>
-					{:else}
-						<div class="flex flex-wrap items-center gap-3 rounded-md border border-warn/40 bg-warn/5 p-3 text-sm">
-							<span>{m.power_confirm()}</span>
-							<Button variant="default" size="sm" onclick={confirmReset}>
-								{m.action_confirm()}
-							</Button>
+					{#if resetError}
+						<Notice tone="error" headline={resetError} role="alert" />
+					{/if}
+					<div class="flex flex-wrap gap-2">
+						{#each powerActions as action (action.type)}
 							<Button
-								variant="ghost"
+								variant={action.type === ResetType.FORCE_OFF ? "destructive" : "outline"}
 								size="sm"
 								onclick={() => {
-									pendingReset = null;
+									pendingReset = action.type;
 								}}
 							>
-								{m.action_cancel()}
+								{action.label()}
 							</Button>
-						</div>
-					{/if}
+						{/each}
+					</div>
+					<ConfirmDialog
+						open={pendingReset !== null}
+						headline={pendingLabel}
+						confirmLabel={m.action_confirm()}
+						cancelLabel={m.action_cancel()}
+						onconfirm={confirmReset}
+						onclose={() => {
+							pendingReset = null;
+						}}
+					>
+						{m.power_confirm()}
+					</ConfirmDialog>
 				</div>
 			</Panel>
 		{/if}
@@ -265,106 +255,88 @@ function latestValue(sensorId: string, type: SensorType): string {
 			{@const info = detail.info}
 			{#if info}
 			<Panel title={node?.name ?? nodeId}>
-				<dl class="grid grid-cols-2 gap-x-6 gap-y-2 p-4 text-sm sm:grid-cols-3">
-					<div>
-						<dt class="text-foreground-muted">{m.switch_info_model()}</dt>
-						<dd>{info.model}</dd>
-					</div>
-					<div>
-						<dt class="text-foreground-muted">{m.switch_info_serial()}</dt>
-						<dd class="font-mono">{info.serialNumber}</dd>
-					</div>
-					<div>
-						<dt class="text-foreground-muted">{m.switch_info_firmware()}</dt>
-						<dd>{info.firmwareVersion}</dd>
-					</div>
-					<div>
-						<dt class="text-foreground-muted">{m.switch_info_mgmt_ip()}</dt>
-						<dd class="font-mono">{info.managementIp}</dd>
-					</div>
-					<div>
-						<dt class="text-foreground-muted">{m.switch_info_mgmt_mac()}</dt>
-						<dd class="font-mono">{info.managementMac}</dd>
-					</div>
-					<div>
-						<dt class="text-foreground-muted">{m.switch_info_uptime()}</dt>
-						<dd>{formatUptime(info.uptimeSeconds)}</dd>
-					</div>
-				</dl>
+				<Facts
+					facts={[
+						{ label: m.switch_info_model(), value: info.model },
+						{ label: m.switch_info_serial(), value: info.serialNumber, mono: true },
+						{ label: m.switch_info_firmware(), value: info.firmwareVersion, mono: true },
+						{ label: m.switch_info_mgmt_ip(), value: info.managementIp, mono: true },
+						{ label: m.switch_info_mgmt_mac(), value: info.managementMac, mono: true },
+						{ label: m.switch_info_uptime(), value: formatUptime(info.uptimeSeconds), mono: true },
+					]}
+				/>
 			</Panel>
 		{/if}
 
 		<!-- Ports -->
 		<Panel title={m.switch_section_ports()}>
-			<div class="overflow-x-auto">
-				<table class="w-full text-sm">
-					<thead class="bg-surface text-left text-foreground-muted">
+			<Table>
+				<thead>
+					<tr>
+						<th>{m.col_label()}</th>
+						<th>{m.col_media()}</th>
+						<th>{m.col_admin()}</th>
+						<th>{m.col_link()}</th>
+						<th class="text-right">{m.col_speed()}</th>
+						<th>{m.col_description()}</th>
+					</tr>
+				</thead>
+				<tbody>
+					{#each detail.ports as port (port.index)}
 						<tr>
-							<th class="px-3 py-2 font-medium">{m.col_label()}</th>
-							<th class="px-3 py-2 font-medium">{m.col_media()}</th>
-							<th class="px-3 py-2 font-medium">{m.col_admin()}</th>
-							<th class="px-3 py-2 font-medium">{m.col_link()}</th>
-							<th class="px-3 py-2 text-right font-medium">{m.col_speed()}</th>
-							<th class="px-3 py-2 font-medium">{m.col_description()}</th>
+							<td class="font-mono">{port.label}</td>
+							<td>{portMediaLabel[port.media]}</td>
+							<td>
+								{#if port.index === 31}
+									<Badge variant="ok">up</Badge>
+								{:else}
+									<button
+										type="button"
+										class="cursor-pointer"
+										aria-label={m.switch_port_admin_toggle()}
+										onclick={() => setPortAdmin(nodeId, port.index, !port.adminUp)}
+									>
+										<Badge variant={port.adminUp ? "ok" : "muted"}>
+											{port.adminUp ? "up" : "down"}
+										</Badge>
+									</button>
+								{/if}
+							</td>
+							<td>
+								<Badge variant={linkLabel[port.link] === "up" ? "ok" : "muted"}>
+									{linkLabel[port.link]}
+								</Badge>
+							</td>
+							<td class="text-right tabular-nums">
+								{port.speedMbps > 0 ? `${port.speedMbps} Mbps` : "—"}
+							</td>
+							<td class="text-foreground-muted">{port.description || "—"}</td>
 						</tr>
-					</thead>
-					<tbody>
-						{#each detail.ports as port (port.index)}
-							<tr class="border-t border-border">
-								<td class="px-3 py-1.5 font-mono">{port.label}</td>
-								<td class="px-3 py-1.5">{portMediaLabel[port.media]}</td>
-								<td class="px-3 py-1.5">
-									{#if port.index === 31}
-										<Badge variant="ok">up</Badge>
-									{:else}
-										<button
-											type="button"
-											class="cursor-pointer"
-											aria-label={m.switch_port_admin_toggle()}
-											onclick={() => setPortAdmin(nodeId, port.index, !port.adminUp)}
-										>
-											<Badge variant={port.adminUp ? "ok" : "muted"}>
-												{port.adminUp ? "up" : "down"}
-											</Badge>
-										</button>
-									{/if}
-								</td>
-								<td class="px-3 py-1.5">
-									<Badge variant={linkLabel[port.link] === "up" ? "ok" : "muted"}>
-										{linkLabel[port.link]}
-									</Badge>
-								</td>
-								<td class="px-3 py-1.5 text-right tabular-nums">
-									{port.speedMbps > 0 ? `${port.speedMbps} Mbps` : "—"}
-								</td>
-								<td class="px-3 py-1.5 text-foreground-muted">{port.description || "—"}</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
+					{/each}
+				</tbody>
+			</Table>
 		</Panel>
 
 		<!-- VLANs -->
 		<Panel title={m.switch_section_vlans()}>
-			<table class="w-full text-sm">
-				<thead class="bg-surface text-left text-foreground-muted">
+			<Table>
+				<thead>
 					<tr>
-						<th class="px-3 py-2 font-medium">{m.col_vid()}</th>
-						<th class="px-3 py-2 font-medium">{m.col_name()}</th>
-						<th class="px-3 py-2 font-medium">{m.col_untagged()}</th>
-						<th class="px-3 py-2 font-medium">{m.col_tagged()}</th>
-						<th class="px-3 py-2 text-right font-medium">{m.col_actions()}</th>
+						<th>{m.col_vid()}</th>
+						<th>{m.col_name()}</th>
+						<th>{m.col_untagged()}</th>
+						<th>{m.col_tagged()}</th>
+						<th class="text-right">{m.col_actions()}</th>
 					</tr>
 				</thead>
 				<tbody>
 					{#each detail.vlans as vlan (vlan.vid)}
-						<tr class="border-t border-border">
-							<td class="px-3 py-1.5 tabular-nums">{vlan.vid}</td>
-							<td class="px-3 py-1.5">{vlan.name}</td>
-							<td class="px-3 py-1.5 font-mono">{portList(vlan.untaggedPorts)}</td>
-							<td class="px-3 py-1.5 font-mono">{portList(vlan.taggedPorts)}</td>
-							<td class="px-3 py-1.5 text-right">
+						<tr>
+							<td class="tabular-nums">{vlan.vid}</td>
+							<td>{vlan.name}</td>
+							<td class="font-mono">{portList(vlan.untaggedPorts)}</td>
+							<td class="font-mono">{portList(vlan.taggedPorts)}</td>
+							<td class="text-right">
 								{#if vlan.vid !== 1}
 									<Button
 										variant="ghost"
@@ -379,7 +351,7 @@ function latestValue(sensorId: string, type: SensorType): string {
 						</tr>
 					{/each}
 				</tbody>
-			</table>
+			</Table>
 
 			<form class="flex flex-wrap items-end gap-3 border-t border-border p-3" onsubmit={submitVlan}>
 				<label class="flex flex-col gap-1 text-sm">
@@ -390,19 +362,19 @@ function latestValue(sensorId: string, type: SensorType): string {
 						min="2"
 						max="4094"
 						required
-						class="w-24 rounded-md border border-border bg-surface px-2 py-1 tabular-nums"
+						class="w-24 field tabular-nums"
 					/>
 				</label>
 				<label class="flex flex-col gap-1 text-sm">
 					<span class="text-foreground-muted">{m.col_name()}</span>
-					<input bind:value={newVlanName} class="rounded-md border border-border bg-surface px-2 py-1" />
+					<input bind:value={newVlanName} class="field" />
 				</label>
 				<label class="flex flex-col gap-1 text-sm">
 					<span class="text-foreground-muted">{m.col_untagged()}</span>
 					<input
 						bind:value={newVlanUntagged}
 						placeholder="1, 2, 3"
-						class="rounded-md border border-border bg-surface px-2 py-1 font-mono"
+						class="field font-mono"
 					/>
 				</label>
 				<Button type="submit" size="sm">{m.switch_vlan_add()}</Button>
@@ -414,29 +386,29 @@ function latestValue(sensorId: string, type: SensorType): string {
 			{#if detail.lldpNeighbors.length === 0}
 				<p class="p-4 text-foreground-muted">{m.switch_empty()}</p>
 			{:else}
-				<table class="w-full text-sm">
-					<thead class="bg-surface text-left text-foreground-muted">
+				<Table>
+					<thead>
 						<tr>
-							<th class="px-3 py-2 font-medium">{m.col_port()}</th>
-							<th class="px-3 py-2 font-medium">{m.col_system()}</th>
-							<th class="px-3 py-2 font-medium">{m.col_port_id()}</th>
-							<th class="px-3 py-2 text-right font-medium">{m.col_ttl()}</th>
+							<th>{m.col_port()}</th>
+							<th>{m.col_system()}</th>
+							<th>{m.col_port_id()}</th>
+							<th class="text-right">{m.col_ttl()}</th>
 						</tr>
 					</thead>
 					<tbody>
 						{#each detail.lldpNeighbors as n (n.localPort + n.chassisId)}
-							<tr class="border-t border-border">
-								<td class="px-3 py-1.5 tabular-nums">{n.localPort}</td>
-								<td class="px-3 py-1.5">
+							<tr>
+								<td class="tabular-nums">{n.localPort}</td>
+								<td>
 									{n.systemName}
 									<span class="block text-xs text-foreground-muted">{n.chassisId}</span>
 								</td>
-								<td class="px-3 py-1.5 font-mono">{n.portId}</td>
-								<td class="px-3 py-1.5 text-right tabular-nums">{n.ttlSeconds}s</td>
+								<td class="font-mono">{n.portId}</td>
+								<td class="text-right tabular-nums">{n.ttlSeconds}s</td>
 							</tr>
 						{/each}
 					</tbody>
-				</table>
+				</Table>
 			{/if}
 		</Panel>
 
@@ -449,26 +421,26 @@ function latestValue(sensorId: string, type: SensorType): string {
 					<span>{m.switch_rstp_root()}: <span class="font-mono text-foreground">{detail.rstp.rootBridge}</span></span>
 					<span>{m.switch_rstp_priority()}: <span class="text-foreground">{detail.rstp.bridgePriority}</span></span>
 				</div>
-				<table class="w-full text-sm">
-					<thead class="bg-surface text-left text-foreground-muted">
+				<Table>
+					<thead>
 						<tr>
-							<th class="px-3 py-2 font-medium">{m.col_port()}</th>
-							<th class="px-3 py-2 font-medium">{m.col_role()}</th>
-							<th class="px-3 py-2 font-medium">{m.col_state()}</th>
-							<th class="px-3 py-2 text-right font-medium">{m.col_cost()}</th>
+							<th>{m.col_port()}</th>
+							<th>{m.col_role()}</th>
+							<th>{m.col_state()}</th>
+							<th class="text-right">{m.col_cost()}</th>
 						</tr>
 					</thead>
 					<tbody>
 						{#each detail.rstp.ports as p (p.port)}
-							<tr class="border-t border-border">
-								<td class="px-3 py-1.5 tabular-nums">{p.port}</td>
-								<td class="px-3 py-1.5">{stpRoleLabel[p.role]}</td>
-								<td class="px-3 py-1.5">{stpStateLabel[p.state]}</td>
-								<td class="px-3 py-1.5 text-right tabular-nums">{p.pathCost}</td>
+							<tr>
+								<td class="tabular-nums">{p.port}</td>
+								<td>{stpRoleLabel[p.role]}</td>
+								<td>{stpStateLabel[p.state]}</td>
+								<td class="text-right tabular-nums">{p.pathCost}</td>
 							</tr>
 						{/each}
 					</tbody>
-				</table>
+				</Table>
 			{/if}
 		</Panel>
 
@@ -477,24 +449,24 @@ function latestValue(sensorId: string, type: SensorType): string {
 			{#if detail.linkAggregation.length === 0}
 				<p class="p-4 text-foreground-muted">{m.switch_empty()}</p>
 			{:else}
-				<table class="w-full text-sm">
-					<thead class="bg-surface text-left text-foreground-muted">
+				<Table>
+					<thead>
 						<tr>
-							<th class="px-3 py-2 font-medium">{m.col_name()}</th>
-							<th class="px-3 py-2 font-medium">{m.col_mode()}</th>
-							<th class="px-3 py-2 font-medium">{m.col_members()}</th>
+							<th>{m.col_name()}</th>
+							<th>{m.col_mode()}</th>
+							<th>{m.col_members()}</th>
 						</tr>
 					</thead>
 					<tbody>
 						{#each detail.linkAggregation as lag (lag.id)}
-							<tr class="border-t border-border">
-								<td class="px-3 py-1.5">{lag.name}</td>
-								<td class="px-3 py-1.5">{lagModeLabel[lag.mode]}</td>
-								<td class="px-3 py-1.5 font-mono">{portList(lag.memberPorts)}</td>
+							<tr>
+								<td>{lag.name}</td>
+								<td>{lagModeLabel[lag.mode]}</td>
+								<td class="font-mono">{portList(lag.memberPorts)}</td>
 							</tr>
 						{/each}
 					</tbody>
-				</table>
+				</Table>
 			{/if}
 		</Panel>
 
@@ -506,24 +478,24 @@ function latestValue(sensorId: string, type: SensorType): string {
 				<div class="px-3 py-2 text-sm text-foreground-muted">
 					{m.switch_igmp_querier()}: <span class="text-foreground">{detail.igmpSnooping.querierIntervalSeconds}s</span>
 				</div>
-				<table class="w-full text-sm">
-					<thead class="bg-surface text-left text-foreground-muted">
+				<Table>
+					<thead>
 						<tr>
-							<th class="px-3 py-2 font-medium">{m.col_group()}</th>
-							<th class="px-3 py-2 font-medium">{m.col_vlan()}</th>
-							<th class="px-3 py-2 font-medium">{m.col_ports()}</th>
+							<th>{m.col_group()}</th>
+							<th>{m.col_vlan()}</th>
+							<th>{m.col_ports()}</th>
 						</tr>
 					</thead>
 					<tbody>
 						{#each detail.igmpSnooping.groups as g (g.groupAddress + g.vlan)}
-							<tr class="border-t border-border">
-								<td class="px-3 py-1.5 font-mono">{g.groupAddress}</td>
-								<td class="px-3 py-1.5 tabular-nums">{g.vlan}</td>
-								<td class="px-3 py-1.5 font-mono">{portList(g.ports)}</td>
+							<tr>
+								<td class="font-mono">{g.groupAddress}</td>
+								<td class="tabular-nums">{g.vlan}</td>
+								<td class="font-mono">{portList(g.ports)}</td>
 							</tr>
 						{/each}
 					</tbody>
-				</table>
+				</Table>
 			{/if}
 		</Panel>
 
@@ -532,26 +504,26 @@ function latestValue(sensorId: string, type: SensorType): string {
 			{#if detail.stormControl.length === 0}
 				<p class="p-4 text-foreground-muted">{m.switch_empty()}</p>
 			{:else}
-				<table class="w-full text-sm">
-					<thead class="bg-surface text-left text-foreground-muted">
+				<Table>
+					<thead>
 						<tr>
-							<th class="px-3 py-2 font-medium">{m.col_port()}</th>
-							<th class="px-3 py-2 text-right font-medium">{m.col_broadcast()}</th>
-							<th class="px-3 py-2 text-right font-medium">{m.col_multicast()}</th>
-							<th class="px-3 py-2 text-right font-medium">{m.col_unknown_unicast()}</th>
+							<th>{m.col_port()}</th>
+							<th class="text-right">{m.col_broadcast()}</th>
+							<th class="text-right">{m.col_multicast()}</th>
+							<th class="text-right">{m.col_unknown_unicast()}</th>
 						</tr>
 					</thead>
 					<tbody>
 						{#each detail.stormControl as s (s.port)}
-							<tr class="border-t border-border">
-								<td class="px-3 py-1.5 tabular-nums">{s.port}</td>
-								<td class="px-3 py-1.5 text-right tabular-nums">{s.broadcastPps || "—"}</td>
-								<td class="px-3 py-1.5 text-right tabular-nums">{s.multicastPps || "—"}</td>
-								<td class="px-3 py-1.5 text-right tabular-nums">{s.unknownUnicastPps || "—"}</td>
+							<tr>
+								<td class="tabular-nums">{s.port}</td>
+								<td class="text-right tabular-nums">{s.broadcastPps || "—"}</td>
+								<td class="text-right tabular-nums">{s.multicastPps || "—"}</td>
+								<td class="text-right tabular-nums">{s.unknownUnicastPps || "—"}</td>
 							</tr>
 						{/each}
 					</tbody>
-				</table>
+				</Table>
 			{/if}
 		</Panel>
 
@@ -560,24 +532,24 @@ function latestValue(sensorId: string, type: SensorType): string {
 			<div class="px-3 py-2 text-sm text-foreground-muted">
 				{m.col_mode()}: <span class="text-foreground">{qosSchedulerLabel[detail.qos?.scheduler ?? 0]}</span>
 			</div>
-			<table class="w-full text-sm">
-				<thead class="bg-surface text-left text-foreground-muted">
+			<Table>
+				<thead>
 					<tr>
-						<th class="px-3 py-2 font-medium">{m.col_port()}</th>
-						<th class="px-3 py-2 font-medium">{m.col_trust()}</th>
-						<th class="px-3 py-2 text-right font-medium">{m.col_priority()}</th>
+						<th>{m.col_port()}</th>
+						<th>{m.col_trust()}</th>
+						<th class="text-right">{m.col_priority()}</th>
 					</tr>
 				</thead>
 				<tbody>
 					{#each detail.qos?.ports ?? [] as q (q.port)}
-						<tr class="border-t border-border">
-							<td class="px-3 py-1.5 tabular-nums">{q.port}</td>
-							<td class="px-3 py-1.5">{qosTrustLabel[q.trust]}</td>
-							<td class="px-3 py-1.5 text-right tabular-nums">{q.defaultPriority}</td>
+						<tr>
+							<td class="tabular-nums">{q.port}</td>
+							<td>{qosTrustLabel[q.trust]}</td>
+							<td class="text-right tabular-nums">{q.defaultPriority}</td>
 						</tr>
 					{/each}
 				</tbody>
-			</table>
+			</Table>
 		</Panel>
 
 		<!-- Port mirroring -->
@@ -585,26 +557,26 @@ function latestValue(sensorId: string, type: SensorType): string {
 			{#if detail.mirrorSessions.length === 0}
 				<p class="p-4 text-foreground-muted">{m.switch_empty()}</p>
 			{:else}
-				<table class="w-full text-sm">
-					<thead class="bg-surface text-left text-foreground-muted">
+				<Table>
+					<thead>
 						<tr>
-							<th class="px-3 py-2 font-medium">#</th>
-							<th class="px-3 py-2 font-medium">{m.col_direction()}</th>
-							<th class="px-3 py-2 font-medium">{m.col_source()}</th>
-							<th class="px-3 py-2 font-medium">{m.col_destination()}</th>
+							<th>#</th>
+							<th>{m.col_direction()}</th>
+							<th>{m.col_source()}</th>
+							<th>{m.col_destination()}</th>
 						</tr>
 					</thead>
 					<tbody>
 						{#each detail.mirrorSessions as ms (ms.id)}
-							<tr class="border-t border-border">
-								<td class="px-3 py-1.5 tabular-nums">{ms.id}</td>
-								<td class="px-3 py-1.5">{mirrorDirectionLabel[ms.direction]}</td>
-								<td class="px-3 py-1.5 font-mono">{portList(ms.sourcePorts)}</td>
-								<td class="px-3 py-1.5 font-mono">{ms.destinationPort}</td>
+							<tr>
+								<td class="tabular-nums">{ms.id}</td>
+								<td>{mirrorDirectionLabel[ms.direction]}</td>
+								<td class="font-mono">{portList(ms.sourcePorts)}</td>
+								<td class="font-mono">{ms.destinationPort}</td>
 							</tr>
 						{/each}
 					</tbody>
-				</table>
+				</Table>
 			{/if}
 		</Panel>
 
@@ -613,30 +585,30 @@ function latestValue(sensorId: string, type: SensorType): string {
 			{#if detail.aclRules.length === 0}
 				<p class="p-4 text-foreground-muted">{m.switch_empty()}</p>
 			{:else}
-				<table class="w-full text-sm">
-					<thead class="bg-surface text-left text-foreground-muted">
+				<Table>
+					<thead>
 						<tr>
-							<th class="px-3 py-2 text-right font-medium">{m.col_priority()}</th>
-							<th class="px-3 py-2 font-medium">{m.col_type()}</th>
-							<th class="px-3 py-2 font-medium">{m.col_action()}</th>
-							<th class="px-3 py-2 font-medium">{m.col_match()}</th>
+							<th class="text-right">{m.col_priority()}</th>
+							<th>{m.col_type()}</th>
+							<th>{m.col_action()}</th>
+							<th>{m.col_match()}</th>
 						</tr>
 					</thead>
 					<tbody>
 						{#each detail.aclRules as rule (rule.id)}
-							<tr class="border-t border-border">
-								<td class="px-3 py-1.5 text-right tabular-nums">{rule.priority}</td>
-								<td class="px-3 py-1.5">{aclTypeLabel[rule.type]}</td>
-								<td class="px-3 py-1.5">
+							<tr>
+								<td class="text-right tabular-nums">{rule.priority}</td>
+								<td>{aclTypeLabel[rule.type]}</td>
+								<td>
 									<Badge variant={aclActionLabel[rule.action] === "Permit" ? "ok" : "error"}>
 										{aclActionLabel[rule.action]}
 									</Badge>
 								</td>
-								<td class="px-3 py-1.5 font-mono text-xs">{rule.match}</td>
+								<td class="font-mono text-xs">{rule.match}</td>
 							</tr>
 						{/each}
 					</tbody>
-				</table>
+				</Table>
 			{/if}
 		</Panel>
 
@@ -645,28 +617,28 @@ function latestValue(sensorId: string, type: SensorType): string {
 			{#if detail.erpsRings.length === 0}
 				<p class="p-4 text-foreground-muted">{m.switch_empty()}</p>
 			{:else}
-				<table class="w-full text-sm">
-					<thead class="bg-surface text-left text-foreground-muted">
+				<Table>
+					<thead>
 						<tr>
-							<th class="px-3 py-2 font-medium">#</th>
-							<th class="px-3 py-2 font-medium">{m.col_state()}</th>
-							<th class="px-3 py-2 font-medium">{m.col_ports()}</th>
-							<th class="px-3 py-2 font-medium">{m.col_vlan()}</th>
-							<th class="px-3 py-2 font-medium">{m.col_blocked()}</th>
+							<th>#</th>
+							<th>{m.col_state()}</th>
+							<th>{m.col_ports()}</th>
+							<th>{m.col_vlan()}</th>
+							<th>{m.col_blocked()}</th>
 						</tr>
 					</thead>
 					<tbody>
 						{#each detail.erpsRings as ring (ring.id)}
-							<tr class="border-t border-border">
-								<td class="px-3 py-1.5 tabular-nums">{ring.id}</td>
-								<td class="px-3 py-1.5">{erpsStateLabel[ring.state]}</td>
-								<td class="px-3 py-1.5 font-mono">{ring.port0}, {ring.port1}</td>
-								<td class="px-3 py-1.5 tabular-nums">{ring.controlVlan}</td>
-								<td class="px-3 py-1.5 tabular-nums">{ring.blockedPort}</td>
+							<tr>
+								<td class="tabular-nums">{ring.id}</td>
+								<td>{erpsStateLabel[ring.state]}</td>
+								<td class="font-mono">{ring.port0}, {ring.port1}</td>
+								<td class="tabular-nums">{ring.controlVlan}</td>
+								<td class="tabular-nums">{ring.blockedPort}</td>
 							</tr>
 						{/each}
 					</tbody>
-				</table>
+				</Table>
 			{/if}
 		</Panel>
 
@@ -678,20 +650,20 @@ function latestValue(sensorId: string, type: SensorType): string {
 				<div class="px-3 py-2 text-sm text-foreground-muted">
 					{m.switch_dot1x_radius()}: <span class="font-mono text-foreground">{detail.dot1x.radiusServer}</span>
 				</div>
-				<table class="w-full text-sm">
-					<thead class="bg-surface text-left text-foreground-muted">
+				<Table>
+					<thead>
 						<tr>
-							<th class="px-3 py-2 font-medium">{m.col_port()}</th>
-							<th class="px-3 py-2 font-medium">{m.col_state()}</th>
-							<th class="px-3 py-2 font-medium">{m.col_authenticated()}</th>
+							<th>{m.col_port()}</th>
+							<th>{m.col_state()}</th>
+							<th>{m.col_authenticated()}</th>
 						</tr>
 					</thead>
 					<tbody>
 						{#each detail.dot1x.ports as p (p.port)}
-							<tr class="border-t border-border">
-								<td class="px-3 py-1.5 tabular-nums">{p.port}</td>
-								<td class="px-3 py-1.5">{dot1xStateLabel[p.state]}</td>
-								<td class="px-3 py-1.5">
+							<tr>
+								<td class="tabular-nums">{p.port}</td>
+								<td>{dot1xStateLabel[p.state]}</td>
+								<td>
 									<Badge variant={p.authenticated ? "ok" : "muted"}>
 										{p.authenticated ? m.label_yes() : m.label_no()}
 									</Badge>
@@ -699,7 +671,7 @@ function latestValue(sensorId: string, type: SensorType): string {
 							</tr>
 						{/each}
 					</tbody>
-				</table>
+				</Table>
 			{/if}
 		</Panel>
 
@@ -713,44 +685,44 @@ function latestValue(sensorId: string, type: SensorType): string {
 					<span class="font-mono">{detail.snmp.contact}</span>
 				</div>
 				<div class="px-3 py-2 text-xs font-medium text-foreground-muted">{m.switch_snmp_communities()}</div>
-				<table class="w-full text-sm">
-					<thead class="bg-surface text-left text-foreground-muted">
+				<Table>
+					<thead>
 						<tr>
-							<th class="px-3 py-2 font-medium">{m.col_community()}</th>
-							<th class="px-3 py-2 font-medium">{m.col_access()}</th>
+							<th>{m.col_community()}</th>
+							<th>{m.col_access()}</th>
 						</tr>
 					</thead>
 					<tbody>
 						{#each detail.snmp.communities as c (c.community)}
-							<tr class="border-t border-border">
-								<td class="px-3 py-1.5 font-mono">{c.community}</td>
-								<td class="px-3 py-1.5">{snmpAccessLabel[c.access]}</td>
+							<tr>
+								<td class="font-mono">{c.community}</td>
+								<td>{snmpAccessLabel[c.access]}</td>
 							</tr>
 						{/each}
 					</tbody>
-				</table>
+				</Table>
 				{#if detail.snmp.v3Users.length > 0}
 					<div class="px-3 py-2 text-xs font-medium text-foreground-muted">{m.switch_snmp_v3()}</div>
-					<table class="w-full text-sm">
-						<thead class="bg-surface text-left text-foreground-muted">
+					<Table>
+						<thead>
 							<tr>
-								<th class="px-3 py-2 font-medium">{m.col_user()}</th>
-								<th class="px-3 py-2 font-medium">{m.col_level()}</th>
-								<th class="px-3 py-2 font-medium">{m.col_auth()}</th>
-								<th class="px-3 py-2 font-medium">{m.col_priv()}</th>
+								<th>{m.col_user()}</th>
+								<th>{m.col_level()}</th>
+								<th>{m.col_auth()}</th>
+								<th>{m.col_priv()}</th>
 							</tr>
 						</thead>
 						<tbody>
 							{#each detail.snmp.v3Users as u (u.name)}
-								<tr class="border-t border-border">
-									<td class="px-3 py-1.5">{u.name}</td>
-									<td class="px-3 py-1.5">{snmpLevelLabel[u.level]}</td>
-									<td class="px-3 py-1.5">{u.authProtocol || "—"}</td>
-									<td class="px-3 py-1.5">{u.privProtocol || "—"}</td>
+								<tr>
+									<td>{u.name}</td>
+									<td>{snmpLevelLabel[u.level]}</td>
+									<td>{u.authProtocol || "—"}</td>
+									<td>{u.privProtocol || "—"}</td>
 								</tr>
 							{/each}
 						</tbody>
-					</table>
+					</Table>
 				{/if}
 			{/if}
 		</Panel>

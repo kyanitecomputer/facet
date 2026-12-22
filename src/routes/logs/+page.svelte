@@ -1,7 +1,7 @@
 <script lang="ts">
 import { brand } from "#brand";
 import PageHeader from "#lib/components/PageHeader.svelte";
-import { Badge, type BadgeVariant } from "#lib/components/ui/index.ts";
+import { Badge, type BadgeVariant, Table } from "#lib/components/ui/index.ts";
 import { m } from "#lib/paraglide/messages.js";
 
 type Severity = "info" | "warn" | "error";
@@ -85,7 +85,7 @@ const visible = $derived(
 
 <PageHeader title={m.logs_title()} subtitle={m.logs_subtitle()} />
 
-<div class="mb-4 flex flex-wrap gap-2">
+<div class="mb-3 inline-flex flex-wrap border border-control">
 	{#each filters as level (level)}
 		<button
 			type="button"
@@ -93,36 +93,34 @@ const visible = $derived(
 				filter = level;
 			}}
 			aria-pressed={filter === level}
-			class="rounded-full border border-border px-3 py-1 text-xs font-medium capitalize transition-colors hover:bg-surface-muted aria-[pressed=true]:border-transparent aria-[pressed=true]:bg-accent aria-[pressed=true]:text-accent-foreground"
+			class="min-h-8 border-b-3 border-transparent px-4 text-sm capitalize text-foreground-muted transition-colors not-first:border-l not-first:border-l-border hover:bg-hover aria-pressed:border-b-accent aria-pressed:bg-selected aria-pressed:font-bold aria-pressed:text-foreground pointer-coarse:min-h-control"
 		>
 			{level}
 		</button>
 	{/each}
 </div>
 
-<div class="overflow-hidden rounded-lg border border-border">
-	<table class="w-full text-sm">
-		<thead class="bg-surface-muted text-left text-foreground-muted">
+<Table>
+	<thead>
+		<tr>
+			<th>{m.logs_col_time()}</th>
+			<th>{m.logs_col_severity()}</th>
+			<th>{m.logs_col_source()}</th>
+			<th>{m.logs_col_message()}</th>
+		</tr>
+	</thead>
+	<tbody>
+		{#each visible as entry (entry.time + entry.message)}
 			<tr>
-				<th class="px-4 py-2 font-medium">{m.logs_col_time()}</th>
-				<th class="px-4 py-2 font-medium">{m.logs_col_severity()}</th>
-				<th class="px-4 py-2 font-medium">{m.logs_col_source()}</th>
-				<th class="px-4 py-2 font-medium">{m.logs_col_message()}</th>
+				<td class="whitespace-nowrap font-mono text-xs tabular-nums text-foreground-muted">
+					{entry.time}
+				</td>
+				<td>
+					<Badge variant={severityVariant[entry.severity]}>{entry.severity}</Badge>
+				</td>
+				<td class="whitespace-nowrap font-mono text-xs">{entry.source}</td>
+				<td class="min-w-64">{entry.message}</td>
 			</tr>
-		</thead>
-		<tbody>
-			{#each visible as entry (entry.time + entry.message)}
-				<tr class="border-t border-border">
-					<td class="whitespace-nowrap px-4 py-2 font-mono text-xs tabular-nums text-foreground-muted">
-						{entry.time}
-					</td>
-					<td class="px-4 py-2">
-						<Badge variant={severityVariant[entry.severity]}>{entry.severity}</Badge>
-					</td>
-					<td class="whitespace-nowrap px-4 py-2 font-mono text-xs">{entry.source}</td>
-					<td class="px-4 py-2">{entry.message}</td>
-				</tr>
-			{/each}
-		</tbody>
-	</table>
-</div>
+		{/each}
+	</tbody>
+</Table>

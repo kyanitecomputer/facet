@@ -12,7 +12,7 @@ let {
 
 <div
 	bind:this={ref}
-	class={cn("rounded-lg border border-border bg-surface-muted", className)}
+	class={cn("border border-border bg-surface-muted", className)}
 	{...rest}
 >
 	{@render children?.()}

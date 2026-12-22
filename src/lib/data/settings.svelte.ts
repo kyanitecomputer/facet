@@ -58,22 +58,13 @@ export function getSettingsError(): string | null {
 	return settingsError;
 }
 
-/** Load the management-plane settings. */
+/** Load the management-plane settings, or keep the error for the page. */
 export async function loadSettings(
 	transport: TransportPort | null = getTransport(),
 ): Promise<void> {
 	if (!transport) return;
 	try {
-		const request = toBinary(
-			GetSettingsRequestSchema,
-			create(GetSettingsRequestSchema, {}),
-		);
-		const replyBytes = await transport.request(
-			requestSubjects.settingsGet,
-			request,
-		);
-		settings =
-			fromBinary(GetSettingsResponseSchema, replyBytes).settings ?? null;
+		await reloadSettings(transport);
 		settingsError = null;
 	} catch (err) {
 		if (err instanceof SessionEndedError) return;
@@ -81,12 +72,28 @@ export async function loadSettings(
 	}
 }
 
+/** Load the management-plane settings, rejecting if that fails. */
+export async function reloadSettings(
+	transport: TransportPort | null = getTransport(),
+): Promise<void> {
+	if (!transport) throw new Error("not connected");
+	const request = toBinary(
+		GetSettingsRequestSchema,
+		create(GetSettingsRequestSchema, {}),
+	);
+	const replyBytes = await transport.request(
+		requestSubjects.settingsGet,
+		request,
+	);
+	settings = fromBinary(GetSettingsResponseSchema, replyBytes).settings ?? null;
+}
+
 /** Persist the time/NTP settings, then adopt the returned authoritative state. */
 export async function setTimeSettings(
 	time: MessageInitShape<typeof TimeSettingsSchema>,
 	transport: TransportPort | null = getTransport(),
 ): Promise<void> {
-	if (!transport) return;
+	if (!transport) throw new Error("not connected");
 	const request = toBinary(
 		SetTimeSettingsRequestSchema,
 		create(SetTimeSettingsRequestSchema, { time }),
@@ -104,7 +111,7 @@ export async function setNetworkSettings(
 	network: MessageInitShape<typeof NetworkSettingsSchema>,
 	transport: TransportPort | null = getTransport(),
 ): Promise<void> {
-	if (!transport) return;
+	if (!transport) throw new Error("not connected");
 	const request = toBinary(
 		SetNetworkSettingsRequestSchema,
 		create(SetNetworkSettingsRequestSchema, { network }),
@@ -123,7 +130,7 @@ export async function setServiceSettings(
 	services: MessageInitShape<typeof ServiceSettingsSchema>,
 	transport: TransportPort | null = getTransport(),
 ): Promise<void> {
-	if (!transport) return;
+	if (!transport) throw new Error("not connected");
 	const request = toBinary(
 		SetServiceSettingsRequestSchema,
 		create(SetServiceSettingsRequestSchema, { services }),

@@ -1,93 +1,110 @@
 @import "tailwindcss";
 
-/* ============================================================================
+/*
  * Facet theme
- * ----------------------------------------------------------------------------
- * A small, dependency-free design-token layer over Tailwind v4, inspired by the
- * Oxide design system but with a cool, blue-forward palette. Colours are
- * authored in OKLCH for perceptually even steps and predictable contrast.
  *
- * The accent is the brand's (`--brand-light`, `--brand-dark`, see src/lib/brand).
- * Status colours are independent of it so warnings stay legible.
- * ========================================================================== */
+ * Paper, ink and one action colour: the "Ledger" language of the CrabEFI setup
+ * UI (crabefi-ui/src/screens/theme.rs), on neutrals cooled towards the Kyanite
+ * blue. Rules that go with the colours:
+ *
+ *  - Solid fills, 1-2 px rules, square corners; no shadows, no gradients.
+ *  - `accent` is the only filled action and marks what the user is on or has
+ *    changed. Green, amber and red only ever mean ok, warning and failure;
+ *    destructive buttons are outlined.
+ *  - Every state has a cue besides colour: a bar and bold text for the current
+ *    item, an ink outline for keyboard focus, `*` for unsaved, words for status.
+ *  - Monospace is for what people copy or compare: names, addresses, hashes.
+ *
+ * The accent is the brand's (`--brand-light`, `--brand-dark`, see src/lib/brand);
+ * hover and selection follow from it. Everything else is the same for all brands.
+ */
 
-/* ----------------------------------------------------------------------------
- * Hues of the login art and the neutrals.
- * -------------------------------------------------------------------------- */
-:root {
-	/* Hue of the login art. */
-	--brand-hue: 258;
-	/* Surfaces, borders and text carry a faint tint of this hue so the whole UI
-	 * reads as "cool/blue" rather than flat grey. Keep close to --brand-hue. */
-	--brand-neutral-hue: 264;
-}
-
-/* ----------------------------------------------------------------------------
- * SEMANTIC TOKENS — light scheme (default).
- * -------------------------------------------------------------------------- */
+/* SEMANTIC TOKENS: light scheme. */
 :root {
 	color-scheme: light;
 
-	--surface: oklch(0.994 0.003 var(--brand-neutral-hue));
-	--surface-muted: oklch(0.967 0.008 var(--brand-neutral-hue));
-	--border: oklch(0.91 0.012 var(--brand-neutral-hue));
-	--foreground: oklch(0.28 0.035 var(--brand-neutral-hue));
-	--foreground-muted: oklch(0.53 0.03 var(--brand-neutral-hue));
+	--surface: #f7f8fa;
+	--surface-muted: #eef1f4;
+	--band: #dde2e9;
+	--hover: #ebeef1;
+	--border: #cfd4dd;
+	--border-strong: #939fb1;
+	/* Form field outlines: 3:1 on every surface a field sits on (WCAG 1.4.11). */
+	--control: #6f7b8d;
+	--foreground: #22262c;
+	--foreground-muted: #464e58;
+	--foreground-subtle: #58606c;
 
 	--accent: var(--brand-light);
-	--accent-foreground: oklch(0.99 0.01 var(--brand-hue));
+	--accent-hover: color-mix(in oklab, var(--accent) 85%, black);
+	--accent-foreground: #f7f8fa;
+	--selected: color-mix(in oklab, var(--accent) 14%, var(--surface));
 
-	--ok: oklch(0.58 0.13 155);
-	--warn: oklch(0.66 0.14 65);
-	--error: oklch(0.55 0.2 25);
+	--ok: #1d6b38;
+	--ok-tint: #dcebe0;
+	--warn: #7a500f;
+	--warn-tint: #f3e8cc;
+	--error: #a12a1e;
+	--error-tint: #f6dedb;
+
+	--chart-1: var(--accent);
+	--chart-2: #0f7480;
+	--chart-3: #6b4a8a;
+	--chart-4: #a3336b;
+	--chart-5: #58606c;
 }
 
-/* ----------------------------------------------------------------------------
- * SEMANTIC TOKENS — dark scheme.
- * Applied automatically when the OS prefers dark (unless light is forced via
- * `data-theme="light"`), or explicitly via `data-theme="dark"`.
- * -------------------------------------------------------------------------- */
-@media (prefers-color-scheme: dark) {
-	:root:not([data-theme="light"]) {
-		color-scheme: dark;
-
-		--surface: oklch(0.17 0.018 var(--brand-neutral-hue));
-		--surface-muted: oklch(0.214 0.024 var(--brand-neutral-hue));
-		--border: oklch(0.31 0.028 var(--brand-neutral-hue));
-		--foreground: oklch(0.96 0.01 var(--brand-neutral-hue));
-		--foreground-muted: oklch(0.72 0.025 var(--brand-neutral-hue));
-
-		--accent: var(--brand-dark);
-		--accent-foreground: oklch(0.18 0.03 var(--brand-neutral-hue));
-
-		--ok: oklch(0.72 0.15 158);
-		--warn: oklch(0.8 0.15 75);
-		--error: oklch(0.68 0.19 22);
-	}
-}
-
+/* SEMANTIC TOKENS: dark scheme. static/theme.js always sets `data-theme`, so
+   the system preference needs no media query here. */
 [data-theme="dark"] {
 	color-scheme: dark;
 
-	--surface: oklch(0.17 0.018 var(--brand-neutral-hue));
-	--surface-muted: oklch(0.214 0.024 var(--brand-neutral-hue));
-	--border: oklch(0.31 0.028 var(--brand-neutral-hue));
-	--foreground: oklch(0.96 0.01 var(--brand-neutral-hue));
-	--foreground-muted: oklch(0.72 0.025 var(--brand-neutral-hue));
+	--surface: #111316;
+	--surface-muted: #181b20;
+	--band: #1f2329;
+	--hover: #1c1f24;
+	--border: #292e36;
+	--border-strong: #3d4550;
+	--control: #717b89;
+	--foreground: #e8ebef;
+	--foreground-muted: #a0a7b0;
+	--foreground-subtle: #8e96a0;
 
 	--accent: var(--brand-dark);
-	--accent-foreground: oklch(0.18 0.03 var(--brand-neutral-hue));
+	--accent-hover: color-mix(in oklab, var(--accent) 80%, white);
+	--accent-foreground: #111316;
+	--selected: color-mix(in oklab, var(--accent) 18%, var(--surface));
 
-	--ok: oklch(0.72 0.15 158);
-	--warn: oklch(0.8 0.15 75);
-	--error: oklch(0.68 0.19 22);
+	--ok: #74c98d;
+	--ok-tint: #17291d;
+	--warn: #e8b45a;
+	--warn-tint: #2e2413;
+	--error: #ff8f84;
+	--error-tint: #361a17;
+
+	--chart-2: #5cc4cf;
+	--chart-3: #c3a3e0;
+	--chart-4: #f08cb8;
+	--chart-5: #a0a7b0;
 }
 
-/* ----------------------------------------------------------------------------
- * Bundled, self-hosted fonts (SIL OFL 1.1, see static/fonts/LICENSE-*.txt).
- * Latin variable subsets only (~88 KB total); CJK glyphs fall back to the
- * system Noto fonts declared in --font-sans, keeping the embedded bundle small.
- * -------------------------------------------------------------------------- */
+/* Density: CrabEFI's compact metrics for a mouse, its large ones for touch
+   (crabefi-ui/src/screens/layout.rs). */
+:root {
+	--row-height: 34px;
+	--control-height: 36px;
+}
+
+@media (pointer: coarse) {
+	:root {
+		--row-height: 44px;
+		--control-height: 44px;
+	}
+}
+
+/* Bundled, self-hosted fonts (SIL OFL 1.1, see static/fonts/LICENSE-*.txt).
+   Latin variable subsets only (~88 KB total); CJK glyphs fall back to the
+   system Noto fonts declared in --font-sans, keeping the embedded bundle small. */
 @font-face {
 	font-family: "Inter Variable";
 	font-style: normal;
@@ -104,21 +121,39 @@
 	src: url("/fonts/jetbrains-mono-latin-variable.woff2") format("woff2");
 }
 
-/* ----------------------------------------------------------------------------
- * Tailwind theme mapping. `inline` keeps utilities referencing the semantic
- * variables directly, so light/dark (and any rebrand) take effect at runtime.
- * -------------------------------------------------------------------------- */
+/* Tailwind theme mapping. `inline` keeps utilities referencing the semantic
+   variables directly, so light/dark (and any rebrand) take effect at runtime. */
 @theme inline {
 	--color-surface: var(--surface);
 	--color-surface-muted: var(--surface-muted);
+	--color-band: var(--band);
+	--color-hover: var(--hover);
 	--color-border: var(--border);
+	--color-border-strong: var(--border-strong);
+	--color-control: var(--control);
 	--color-foreground: var(--foreground);
 	--color-foreground-muted: var(--foreground-muted);
+	--color-foreground-subtle: var(--foreground-subtle);
 	--color-accent: var(--accent);
+	--color-accent-hover: var(--accent-hover);
 	--color-accent-foreground: var(--accent-foreground);
+	--color-selected: var(--selected);
 	--color-ok: var(--ok);
+	--color-ok-tint: var(--ok-tint);
 	--color-warn: var(--warn);
+	--color-warn-tint: var(--warn-tint);
 	--color-error: var(--error);
+	--color-error-tint: var(--error-tint);
+	/* Consoles stay dark in both schemes. SerialConsole repeats the value. */
+	--color-terminal: #111316;
+
+	--spacing-row: var(--row-height);
+	--spacing-control: var(--control-height);
+
+	/* Square corners throughout; `rounded-full` is left for status dots. */
+	--radius-sm: 0;
+	--radius-md: 0;
+	--radius-lg: 0;
 
 	--font-sans:
 		"Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
@@ -126,7 +161,86 @@
 		"Noto Sans CJK JP", sans-serif;
 	--font-mono:
 		"JetBrains Mono Variable", ui-monospace, "Cascadia Code", "Source Code Pro",
-		Menlo, Consolas, monospace;
+		Menlo, Consolas, "Noto Sans Mono CJK SC", "Noto Sans CJK SC", monospace;
+}
+
+@layer base {
+	/* One focus style everywhere: ink, 2 px, clear of the control's own border. */
+	:focus-visible {
+		outline: 2px solid var(--foreground);
+		outline-offset: 2px;
+	}
+
+	input[type="checkbox"] {
+		accent-color: var(--accent);
+	}
+}
+
+/* Text inputs and selects. */
+@utility field {
+	min-height: var(--control-height);
+	border: 1px solid var(--control);
+	background-color: var(--surface);
+	color: var(--foreground);
+	padding-inline: 0.625rem;
+	font-size: 0.875rem;
+
+	&:disabled {
+		border-style: dashed;
+		background-color: var(--surface-muted);
+		color: var(--foreground-subtle);
+	}
+
+	/* iOS zooms into a focused field below 16 px. */
+	@media (pointer: coarse) {
+		font-size: 1rem;
+	}
+}
+
+/* A row of a navigation list; the current one has a bar and bold text. */
+@utility nav-row {
+	display: flex;
+	align-items: center;
+	border-bottom: 1px solid;
+	outline-offset: -2px;
+
+	&:hover {
+		background-color: var(--hover);
+	}
+
+	&[aria-current] {
+		background-color: var(--selected);
+		box-shadow: inset 4px 0 0 var(--accent);
+		font-weight: 700;
+	}
+}
+
+/* Ruled table; in the components layer so utilities on a cell win. */
+@layer components {
+	.ledger {
+		width: 100%;
+		font-size: 0.875rem;
+
+		& th {
+			padding: 0.375rem 0.875rem;
+			border-bottom: 1px solid var(--border);
+			color: var(--foreground-subtle);
+			font-size: 0.8125rem;
+			font-weight: 400;
+			text-align: left;
+			white-space: nowrap;
+		}
+
+		& td {
+			height: var(--row-height);
+			padding: 0.25rem 0.875rem;
+			border-bottom: 1px solid var(--border);
+		}
+
+		& tbody tr:hover {
+			background-color: var(--hover);
+		}
+	}
 }
 
 html,
@@ -141,4 +255,11 @@ body {
 	font-family: var(--font-sans);
 	-webkit-font-smoothing: antialiased;
 	text-rendering: optimizeLegibility;
+}
+
+/* Hover fades are the only motion; the status pulse is `motion-safe:`. */
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--default-transition-duration: 0s;
+	}
 }

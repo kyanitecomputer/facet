@@ -53,6 +53,12 @@ describe("settings store", () => {
 		expect(getSettings()?.services?.sshPort).toBe(2222);
 	});
 
+	it("rejects a save without a transport", async () => {
+		await expect(setTimeSettings({}, null)).rejects.toThrow();
+		await expect(setNetworkSettings({}, null)).rejects.toThrow();
+		await expect(setServiceSettings({}, null)).rejects.toThrow();
+	});
+
 	it("creates, re-roles, and deletes users through the transport", async () => {
 		const t = createMockTransport(vega);
 		await loadUsers(t);

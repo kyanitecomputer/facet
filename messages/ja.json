@@ -48,6 +48,7 @@
 	"error_title": "問題が発生しました",
 	"error_home": "概要に戻る",
 	"nav_system": "システム",
+	"nav_menu": "メニュー",
 	"nav_dashboard": "ダッシュボード",
 	"nav_remote": "リモート",
 	"nav_monitoring": "モニタリング",
@@ -231,5 +232,14 @@
 	"system_section": "システム",
 	"system_manufacturer": "メーカー",
 	"login_session_expired": "セッションが終了しました。もう一度サインインしてください。",
-	"login_logout_unconfirmed": "デバイスがサインアウトを確認しませんでした。セッションがまだ有効な可能性があります。"
+	"login_logout_unconfirmed": "デバイスがサインアウトを確認しませんでした。セッションがまだ有効な可能性があります。",
+	"settings_unsaved": "未保存の変更",
+	"settings_no_changes": "未保存の変更はありません",
+	"settings_discard": "破棄",
+	"settings_section_interface": "この画面",
+	"load_error": "このページのデータを読み込めませんでした。",
+	"power_failed": "電源操作に失敗しました。",
+	"power_unconfirmed": "デバイスが応答しませんでした。電源操作は実行される可能性があります。",
+	"users_change_failed": "ユーザーの変更に失敗しました。",
+	"settings_save_failed": "保存に失敗しました。変更は残っています。"
 }

@@ -7,9 +7,11 @@ interface Props {
 let { title, subtitle }: Props = $props();
 </script>
 
-<header class="mb-6">
-	<h1 class="text-2xl font-semibold">{title}</h1>
+<header
+	class="mb-5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b-2 border-foreground pb-2"
+>
+	<h1 class="text-xl font-bold">{title}</h1>
 	{#if subtitle}
-		<p class="mt-1 text-foreground-muted">{subtitle}</p>
+		<p class="text-sm text-foreground-subtle">{subtitle}</p>
 	{/if}
 </header>

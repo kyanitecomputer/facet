@@ -39,10 +39,10 @@ function sparkline(series: number[]): string {
 			onclick={() => toggleFavorite(metric.id)}
 			aria-pressed={fav}
 			aria-label={fav ? m.widget_unstar() : m.widget_star()}
-			class="absolute right-2.5 top-2.5 rounded-md p-1 transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+			class="absolute right-2.5 top-2.5 p-1 transition-colors hover:bg-hover"
 		>
 			<Star
-				class={cn("size-4", fav ? "fill-warn text-warn" : "text-foreground-muted")}
+				class={cn("size-4", fav ? "fill-accent text-accent" : "text-foreground-muted")}
 			/>
 		</button>
 
@@ -53,7 +53,7 @@ function sparkline(series: number[]): string {
 		</div>
 
 		<p class="mt-2 truncate text-sm text-foreground-muted">{metric.title}</p>
-		<p class="mt-1 text-2xl font-semibold tabular-nums">
+		<p class="mt-1 font-mono text-2xl font-semibold tabular-nums">
 			{metric.value}{#if metric.unit}<span
 					class="ml-1 text-base font-normal text-foreground-muted">{metric.unit}</span
 				>{/if}

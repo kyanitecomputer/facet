@@ -1,12 +1,12 @@
 <script lang="ts">
 /**
- * LoginArt — decorative "space" panel shown beside the login form.
+ * LoginArt: decorative panel shown beside the login form.
  *
- * A static CSS backdrop (gradient sky + starfield + horizon glow) with the
- * brand's login image over it, if it has one. Purely decorative, hence
- * aria-hidden — it carries no information a screen-reader user needs.
+ * A flat circuit board in the brand colour: 45-degree traces and ring pads, our
+ * own drawing. A brand with a login image has it in the middle instead of a chip.
+ * Purely decorative, hence aria-hidden.
  *
- * (An animated three.js scene for it lives dormant in $lib/anim/login-scene.)
+ * (An animated three.js wireframe version lives dormant in $lib/anim/login-scene.)
  */
 import { brand } from "#brand";
 
@@ -15,14 +15,59 @@ interface Props {
 }
 
 const { class: className = "" }: Props = $props();
+
+// Buses of parallel traces. They end behind the chip or login image.
+const traces = [
+	"M0 150H190L330 290V420",
+	"M0 176H179L304 301V420",
+	"M0 202H168L278 312V420",
+	"M900 96H742L610 228V420",
+	"M900 122H753L636 239V420",
+	"M900 148H764L662 250V420",
+	"M900 174H775L688 261V420",
+	"M250 900V742L372 620V480",
+	"M276 900V753L398 631V480",
+	"M302 900V764L424 642V480",
+	"M900 742H770L640 612V480",
+	"M900 768H759L614 623V480",
+];
+
+// Short stubs that end in a pad on the open board.
+const stubs = [
+	{ d: "M452 0V96L486 130V178", x: 486, y: 186 },
+	{ d: "M426 0V107L460 141V204", x: 460, y: 212 },
+	{ d: "M0 640H96L132 676H172", x: 180, y: 676 },
+	{ d: "M0 614H107L143 650H198", x: 206, y: 650 },
+	{ d: "M560 900V806L526 772V730", x: 526, y: 722 },
+];
 </script>
 
 <div
 	class="login-art relative overflow-hidden {className}"
 	aria-hidden="true"
 >
-	<div class="login-art-stars absolute inset-0"></div>
-	<div class="login-art-glow absolute inset-x-0 bottom-0 h-1/3"></div>
+	<svg
+		class="absolute inset-0 size-full"
+		viewBox="0 0 900 900"
+		preserveAspectRatio="xMidYMid slice"
+		fill="none"
+		stroke="currentColor"
+		stroke-width="3"
+		stroke-linejoin="round"
+	>
+		{#each traces as d (d)}
+			<path {d} />
+		{/each}
+		{#if !brand.loginImage}
+			<!-- A chip for the buses to end at. -->
+			<rect class="chip" x="230" y="330" width="480" height="240" />
+			<circle cx="262" cy="362" r="9" />
+		{/if}
+		{#each stubs as stub (stub.d)}
+			<path d={stub.d} />
+			<circle cx={stub.x} cy={stub.y} r="7" />
+		{/each}
+	</svg>
 
 	{#if brand.loginImage}
 		<img
@@ -32,41 +77,20 @@ const { class: className = "" }: Props = $props();
 		/>
 	{/if}
 
-	<div class="absolute inset-x-0 bottom-0 p-10 text-right">
-		<p class="text-sm font-medium text-white/70">{brand.vendor} {brand.name}</p>
-	</div>
+	<p class="absolute bottom-10 right-10 font-mono text-sm text-white/80">
+		{brand.vendor} {brand.name}
+	</p>
 </div>
 
 <style>
+	/* The same board in both schemes. */
 	.login-art {
-		background:
-			radial-gradient(
-				120% 90% at 80% 0%,
-				oklch(0.45 0.16 var(--brand-hue)) 0%,
-				oklch(0.28 0.13 var(--brand-hue)) 45%,
-				oklch(0.17 0.08 var(--brand-neutral-hue)) 100%
-			);
+		--board: color-mix(in oklab, var(--brand-light) 85%, black);
+		background-color: var(--board);
+		color: color-mix(in oklab, var(--brand-light) 85%, white);
 	}
 
-	/* A cheap starfield: three layered radial-gradient dot grids at different
-	 * scales, offset so they do not visibly tile. */
-	.login-art-stars {
-		background-image:
-			radial-gradient(1.5px 1.5px at 20% 30%, white 50%, transparent 50%),
-			radial-gradient(1px 1px at 70% 20%, white 50%, transparent 50%),
-			radial-gradient(1.5px 1.5px at 40% 70%, white 50%, transparent 50%),
-			radial-gradient(1px 1px at 85% 60%, white 50%, transparent 50%),
-			radial-gradient(1px 1px at 55% 45%, white 50%, transparent 50%),
-			radial-gradient(1.5px 1.5px at 10% 80%, white 50%, transparent 50%),
-			radial-gradient(1px 1px at 90% 85%, white 50%, transparent 50%);
-		opacity: 0.55;
-	}
-
-	.login-art-glow {
-		background: linear-gradient(
-			to top,
-			oklch(0.72 0.16 var(--brand-hue) / 0.45),
-			transparent
-		);
+	.chip {
+		fill: var(--board);
 	}
 </style>

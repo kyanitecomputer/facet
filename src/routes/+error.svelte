@@ -11,7 +11,7 @@ import { page } from "$app/state";
 
 <div class="grid min-h-full place-items-center text-center">
 	<div class="flex flex-col items-center gap-4">
-		<p class="text-5xl font-bold tabular-nums">{page.status}</p>
+		<p class="font-mono text-5xl font-bold tabular-nums">{page.status}</p>
 		<h1 class="text-xl font-semibold">{m.error_title()}</h1>
 		{#if page.error?.message}
 			<p class="text-foreground-muted">{page.error.message}</p>

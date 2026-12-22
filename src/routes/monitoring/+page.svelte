@@ -2,6 +2,7 @@
 import { brand } from "#brand";
 import MetricCard from "#lib/components/MetricCard.svelte";
 import PageHeader from "#lib/components/PageHeader.svelte";
+import Panel from "#lib/components/Panel.svelte";
 import { advertisedMetrics } from "#lib/data/capabilities.ts";
 import {
 	getNodes,
@@ -40,22 +41,19 @@ const groups = $derived.by(() => {
 <PageHeader title={m.monitoring_title()} subtitle={m.monitoring_subtitle()} />
 
 {#if groups.length === 0}
-	<div class="rounded-lg border border-dashed border-border p-10 text-center text-foreground-muted">
+	<div class="border border-dashed border-border-strong p-10 text-center text-foreground-muted">
 		{m.monitoring_none()}
 	</div>
 {:else}
 	<div class="flex flex-col gap-8">
 		{#each groups as { group, items } (group)}
-			<section>
-				<h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-foreground-muted">
-					{group}
-				</h2>
-				<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+			<Panel title={group}>
+				<div class="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
 					{#each items as metric (metric.id)}
 						<MetricCard {metric} />
 					{/each}
 				</div>
-			</section>
+			</Panel>
 		{/each}
 	</div>
 {/if}
