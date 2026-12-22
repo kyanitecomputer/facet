@@ -93,12 +93,31 @@ test("navigates to the nodes route and lists mock inventory", async ({
 	await expect(page.getByRole("cell", { name: "Switch" })).toBeVisible();
 });
 
-test("defaults to dark theme and toggles to light", async ({ page }) => {
+test("follows the system theme until one is chosen", async ({ page }) => {
+	const html = page.locator("html");
+	await page.emulateMedia({ colorScheme: "dark" });
 	await page.goto("/login");
-	await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+	await expect(html).toHaveAttribute("data-theme", "dark");
+	await page.emulateMedia({ colorScheme: "light" });
+	await expect(html).toHaveAttribute("data-theme", "light");
 
-	await page.getByRole("button", { name: "Switch to light theme" }).click();
-	await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+	await page.getByRole("button", { name: "Switch to dark theme" }).click();
+	await expect(html).toHaveAttribute("data-theme", "dark");
+	await page.reload();
+	await expect(html).toHaveAttribute("data-theme", "dark");
+});
+
+test("sets the theme before there is anything to paint", async ({ page }) => {
+	await page.addInitScript(() => {
+		new MutationObserver((_, observer) => {
+			if (!document.body) return;
+			observer.disconnect();
+			sessionStorage.themeAtBody = document.documentElement.dataset.theme;
+		}).observe(document, { childList: true, subtree: true });
+	});
+	await page.emulateMedia({ colorScheme: "dark" });
+	await page.goto("/login");
+	expect(await page.evaluate(() => sessionStorage.themeAtBody)).toBe("dark");
 });
 
 test("exposes the expanded navigation after sign-in", async ({ page }) => {

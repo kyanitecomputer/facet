@@ -1,5 +1,7 @@
 {
+	"entry": ["static/theme.js"],
 	"ignoreDependencies": ["@inlang/plugin-message-format"],
+	"ignoreUnresolvedImports": ["/theme.js"],
 	"rules": {
 		"dev-dependencies-in-production": "off"
 	}
