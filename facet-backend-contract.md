@@ -214,6 +214,10 @@ today:**
 | Monitoring | none | hidden: no node advertises metrics without a stream path |
 | Logs | none | hidden in embedded builds until a real event log RPC and capability exist |
 
+The settings setters take whole sections, so facet reads the settings again just
+before a save; a change made between that read and the write is still lost until
+the API has a revision (ETag) the setters can check.
+
 Unimplemented RPCs should answer `unimplemented`; facet shows the page without
 that data instead of failing the app.
 

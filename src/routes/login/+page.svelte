@@ -8,6 +8,7 @@ import {
 import BrandMark from "#lib/components/BrandMark.svelte";
 import LanguageSwitcher from "#lib/components/LanguageSwitcher.svelte";
 import LoginArt from "#lib/components/LoginArt.svelte";
+import Notice from "#lib/components/Notice.svelte";
 import ThemeToggle from "#lib/components/ThemeToggle.svelte";
 import { Button } from "#lib/components/ui/index.ts";
 import { signIn } from "#lib/connection.ts";
@@ -63,20 +64,16 @@ async function onsubmit(event: SubmitEvent) {
 		<div class="mx-auto w-full max-w-sm">
 			<BrandMark class="mb-8" />
 
-			<h1 class="text-2xl font-semibold tracking-tight">{m.login_welcome()}</h1>
-			<p class="mt-1.5 text-sm text-foreground-muted">{m.login_subtitle({ vendor: brand.vendor })}</p>
+			<h1 class="border-b-2 border-foreground pb-2 text-xl font-bold">{m.login_welcome()}</h1>
+			<p class="mt-2.5 text-sm text-foreground-muted">{m.login_subtitle({ vendor: brand.vendor })}</p>
 
 			{#if isSessionExpired()}
-				<p class="mt-4 rounded-md border border-warn/40 bg-warn/5 px-3 py-2 text-sm" role="status">
-					{m.login_session_expired()}
-				</p>
+				<Notice tone="warn" headline={m.login_session_expired()} class="mt-4" role="status" />
 			{:else if isLogoutUnconfirmed()}
-				<p class="mt-4 rounded-md border border-warn/40 bg-warn/5 px-3 py-2 text-sm" role="status">
-					{m.login_logout_unconfirmed()}
-				</p>
+				<Notice tone="warn" headline={m.login_logout_unconfirmed()} class="mt-4" role="status" />
 			{/if}
 
-			<form class="mt-8 flex flex-col gap-4" {onsubmit}>
+			<form class="mt-6 flex flex-col gap-4" {onsubmit}>
 				<div class="flex flex-col gap-1.5">
 					<label for="username" class="text-sm font-medium">
 						{m.login_username()}
@@ -87,7 +84,7 @@ async function onsubmit(event: SubmitEvent) {
 						autocomplete="username"
 						required
 						bind:value={username}
-						class="rounded-md border border-border bg-surface px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+						class="field"
 					/>
 				</div>
 
@@ -102,12 +99,12 @@ async function onsubmit(event: SubmitEvent) {
 						autocomplete="current-password"
 						required
 						bind:value={password}
-						class="rounded-md border border-border bg-surface px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+						class="field"
 					/>
 				</div>
 
 				{#if error}
-					<p class="text-sm text-error" role="alert">{error}</p>
+					<Notice tone="error" headline={error} role="alert" />
 				{/if}
 
 				<Button type="submit" disabled={submitting}>
@@ -142,6 +139,6 @@ async function onsubmit(event: SubmitEvent) {
 		</div>
 	</div>
 
-	<!-- Right: decorative animated scene (placeholder until three.js lands). -->
+	<!-- Right: decorative board. -->
 	<LoginArt class="hidden lg:block" />
 </div>

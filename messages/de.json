@@ -48,6 +48,7 @@
 	"error_title": "Etwas ist schiefgelaufen",
 	"error_home": "Zurück zur Übersicht",
 	"nav_system": "System",
+	"nav_menu": "Menü",
 	"nav_dashboard": "Dashboard",
 	"nav_remote": "Fernzugriff",
 	"nav_monitoring": "Überwachung",
@@ -231,5 +232,14 @@
 	"system_section": "System",
 	"system_manufacturer": "Hersteller",
 	"login_session_expired": "Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.",
-	"login_logout_unconfirmed": "Das Gerät hat die Abmeldung nicht bestätigt. Ihre Sitzung ist möglicherweise noch offen."
+	"login_logout_unconfirmed": "Das Gerät hat die Abmeldung nicht bestätigt. Ihre Sitzung ist möglicherweise noch offen.",
+	"settings_unsaved": "Ungespeicherte Änderungen",
+	"settings_no_changes": "Keine ungespeicherten Änderungen",
+	"settings_discard": "Verwerfen",
+	"settings_section_interface": "Diese Oberfläche",
+	"load_error": "Die Daten dieser Seite konnten nicht geladen werden.",
+	"power_failed": "Die Stromaktion ist fehlgeschlagen.",
+	"power_unconfirmed": "Das Gerät hat nicht geantwortet, die Stromaktion kann noch ausgeführt werden.",
+	"users_change_failed": "Die Benutzeränderung ist fehlgeschlagen.",
+	"settings_save_failed": "Speichern fehlgeschlagen, die Änderungen sind noch da."
 }

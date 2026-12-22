@@ -6,3 +6,4 @@ export {
 	type ButtonVariant,
 } from "./button/index.js";
 export { Card, CardContent, CardHeader, CardTitle } from "./card/index.js";
+export { Table } from "./table/index.js";

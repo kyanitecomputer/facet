@@ -1,7 +1,7 @@
 <script lang="ts">
 import { brand } from "#brand";
 import { isAuthenticated } from "#lib/auth/auth.svelte.ts";
-import Sidebar from "#lib/components/Sidebar.svelte";
+import AppRail from "#lib/components/AppRail.svelte";
 import { restoreSession } from "#lib/connection.ts";
 import { goto } from "$app/navigation";
 import { page } from "$app/state";
@@ -53,16 +53,19 @@ $effect(() => {
 </svelte:head>
 
 {#if booting}
-	<div class="grid h-screen w-screen place-items-center bg-surface-muted"></div>
+	<div class="grid h-screen w-screen place-items-center bg-surface"></div>
 {:else if onLoginRoute}
 	{@render children()}
 {:else if authed}
-	<div class="flex h-screen w-screen overflow-hidden">
-		<Sidebar />
-		<main class="flex-1 overflow-y-auto px-8 py-6">
-			{@render children()}
+	<div class="flex h-dvh flex-col overflow-hidden lg:flex-row">
+		<AppRail />
+		<!-- `relative` keeps absolutely placed sr-only text inside the scroller. -->
+		<main class="relative min-h-0 min-w-0 flex-1 overflow-y-auto">
+			<div class="mx-auto max-w-[115rem] px-4 py-6 lg:px-10">
+				{@render children()}
+			</div>
 		</main>
 	</div>
 {:else}
-	<div class="grid h-screen w-screen place-items-center bg-surface-muted"></div>
+	<div class="grid h-screen w-screen place-items-center bg-surface"></div>
 {/if}

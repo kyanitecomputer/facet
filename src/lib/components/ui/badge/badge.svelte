@@ -29,15 +29,15 @@ let {
 	...rest
 }: BadgeProps = $props();
 
-const base = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium";
+const base = "inline-flex items-center gap-1.5 border px-1.5 py-px text-xs font-semibold";
 
 const variants: Record<BadgeVariant, string> = {
-	default: "bg-accent/10 text-accent",
-	ok: "bg-ok/10 text-ok",
-	warn: "bg-warn/10 text-warn",
-	error: "bg-error/10 text-error",
-	muted: "bg-surface text-foreground-muted",
-	outline: "border border-border text-foreground",
+	default: "border-accent text-accent",
+	ok: "border-ok bg-ok-tint text-ok",
+	warn: "border-warn bg-warn-tint text-warn",
+	error: "border-error bg-error-tint text-error",
+	muted: "border-border-strong bg-surface text-foreground-muted",
+	outline: "border-border-strong bg-surface text-foreground",
 };
 
 const classes = $derived(cn(base, variants[variant], className));

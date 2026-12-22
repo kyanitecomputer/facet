@@ -41,6 +41,16 @@ mapping in `src/lib/transport/rpc.ts`.
 reviewed; **zh and ja are machine-translated** and welcome corrections. Add a
 key to all four files in the same change.
 
+## Look
+
+The visual language is CrabEFI's "Ledger" (paper, ink, one action colour), with
+neutrals cooled towards the Kyanite blue; `src/app.css` holds the tokens and the
+rules. Use the tokens, `field` for inputs, `Table` for tables, `Notice` for state
+messages and `SettingRow`/`SaveBar` for settings. `theme-contrast.svelte.test.ts`
+checks the contrast of every text/surface pair: add new pairs there.
+Name, logos and the accent colour come from `src/lib/brand/` (`#brand`, see
+"Branding" in `README.md`): never write a product or vendor name in a component.
+
 ## Layout
 
 - `src/lib/` — components, stores (`*.svelte.ts`), transport, i18n, theme.

@@ -1,13 +1,17 @@
 <script lang="ts">
 import { timestampDate } from "@bufbuild/protobuf/wkt";
+import { ConnectError } from "@connectrpc/connect";
 import { UserRole } from "@kyanite/schema/schema/v1/auth_pb";
 import { AddressMode } from "@kyanite/schema/schema/v1/settings_pb";
 import Trash2 from "@lucide/svelte/icons/trash-2";
 import { brand } from "#brand";
 import LanguageSwitcher from "#lib/components/LanguageSwitcher.svelte";
+import Notice from "#lib/components/Notice.svelte";
 import PageHeader from "#lib/components/PageHeader.svelte";
 import Panel from "#lib/components/Panel.svelte";
-import { Badge, Button } from "#lib/components/ui/index.ts";
+import SaveBar from "#lib/components/SaveBar.svelte";
+import SettingRow from "#lib/components/SettingRow.svelte";
+import { Badge, Button, Table } from "#lib/components/ui/index.ts";
 import {
 	createUser,
 	deleteUser,
@@ -15,11 +19,13 @@ import {
 	getUsers,
 	loadSettings,
 	loadUsers,
+	reloadSettings,
 	setNetworkSettings,
 	setServiceSettings,
 	setTimeSettings,
 	setUserRole,
 } from "#lib/data/settings.svelte.ts";
+import { Draft } from "#lib/draft.svelte.ts";
 import { m } from "#lib/paraglide/messages.js";
 import { runningInTauri } from "#lib/tauri.ts";
 import { PUBLIC_OTEL_ENABLED } from "$app/env/public";
@@ -27,12 +33,12 @@ import { PUBLIC_OTEL_ENABLED } from "$app/env/public";
 const settings = $derived(getSettings());
 const users = $derived(getUsers());
 
-const roleLabel: Record<UserRole, string> = {
+const roleLabel = $derived<Record<UserRole, string>>({
 	[UserRole.UNSPECIFIED]: m.role_unknown(),
 	[UserRole.READ_ONLY]: m.role_readonly(),
 	[UserRole.OPERATOR]: m.role_operator(),
 	[UserRole.ADMIN]: m.role_admin(),
-};
+});
 
 const roleOptions = [UserRole.READ_ONLY, UserRole.OPERATOR, UserRole.ADMIN];
 
@@ -40,67 +46,116 @@ const roleOptions = [UserRole.READ_ONLY, UserRole.OPERATOR, UserRole.ADMIN];
 let newUsername = $state("");
 let newPassword = $state("");
 let newRole = $state<UserRole>(UserRole.READ_ONLY);
-
-// Editable section forms, seeded once from the loaded settings. Kept separate
-// from the authoritative store so a save round-trips through the transport and
-// re-adopts the server's normalized state.
-interface TimeForm {
-	ntpEnabled: boolean;
-	ntpServers: string;
-	timezone: string;
-}
-interface NetworkForm {
-	mode: AddressMode;
-	ipAddress: string;
-	gateway: string;
-	dnsServers: string;
-	hostname: string;
-}
-interface ServiceForm {
-	sshEnabled: boolean;
-	sshPort: number;
-	snmpEnabled: boolean;
-	httpEnabled: boolean;
-}
-let timeForm = $state<TimeForm>();
-let networkForm = $state<NetworkForm>();
-let serviceForm = $state<ServiceForm>();
+/** Why the last change to the users failed. */
+let userError = $state<string>();
 
 $effect(() => {
 	void loadSettings();
 	void loadUsers();
 });
 
-// Seed the editable forms the first time settings arrive (guarded so an
-// unrelated settings refresh does not clobber in-progress edits).
-$effect(() => {
-	const s = settings;
-	if (!s) return;
-	if (!timeForm && s.time) {
-		timeForm = {
-			ntpEnabled: s.time.ntpEnabled,
-			ntpServers: s.time.ntpServers.join(", "),
-			timezone: s.time.timezone,
-		};
-	}
-	if (!networkForm && s.network) {
-		networkForm = {
-			mode: s.network.mode,
-			ipAddress: s.network.ipAddress,
-			gateway: s.network.gateway,
-			dnsServers: s.network.dnsServers.join(", "),
-			hostname: s.network.hostname,
-		};
-	}
-	if (!serviceForm && s.services) {
-		serviceForm = {
-			sshEnabled: s.services.sshEnabled,
-			sshPort: s.services.sshPort,
-			snmpEnabled: s.services.snmpEnabled,
-			httpEnabled: s.services.httpEnabled,
-		};
-	}
+// One draft per section, since the device saves them separately.
+const time = new Draft(
+	() => {
+		const saved = getSettings()?.time;
+		return (
+			saved && {
+				ntpEnabled: saved.ntpEnabled,
+				ntpServers: saved.ntpServers.join(", "),
+				timezone: saved.timezone,
+			}
+		);
+	},
+	reloadSettings,
+	(form) =>
+		setTimeSettings({
+			...form,
+			ntpServers: splitList(form.ntpServers),
+			currentTime: settings?.time?.currentTime,
+			synchronized: settings?.time?.synchronized ?? false,
+		}),
+);
+const network = new Draft(
+	() => {
+		const saved = getSettings()?.network;
+		return (
+			saved && {
+				mode: saved.mode,
+				ipAddress: saved.ipAddress,
+				gateway: saved.gateway,
+				dnsServers: saved.dnsServers.join(", "),
+				hostname: saved.hostname,
+			}
+		);
+	},
+	reloadSettings,
+	(form) =>
+		setNetworkSettings({
+			...form,
+			dnsServers: splitList(form.dnsServers),
+			macAddress: settings?.network?.macAddress ?? "",
+		}),
+);
+const services = new Draft(
+	() => {
+		const saved = getSettings()?.services;
+		return (
+			saved && {
+				sshEnabled: saved.sshEnabled,
+				sshPort: saved.sshPort,
+				snmpEnabled: saved.snmpEnabled,
+				httpEnabled: saved.httpEnabled,
+			}
+		);
+	},
+	reloadSettings,
+	setServiceSettings,
+);
+
+function submit(draft: { save(): Promise<void> }) {
+	return (event: SubmitEvent) => {
+		event.preventDefault();
+		void draft.save();
+	};
+}
+
+const timeLabels = $derived({
+	ntpEnabled: m.settings_time_ntp(),
+	timezone: m.settings_time_timezone(),
+	ntpServers: m.settings_time_servers(),
 });
+const networkLabels = $derived({
+	hostname: m.settings_network_hostname(),
+	mode: m.settings_network_mode(),
+	ipAddress: m.settings_network_ip(),
+	gateway: m.settings_network_gateway(),
+	dnsServers: m.settings_network_dns(),
+});
+const serviceLabels = $derived({
+	sshEnabled: m.settings_services_ssh(),
+	sshPort: m.settings_services_ssh_port(),
+	snmpEnabled: m.settings_services_snmp(),
+	httpEnabled: m.settings_services_http(),
+});
+const sections = $derived([
+	{ id: "users", label: m.settings_section_users(), changed: false },
+	{
+		id: "time",
+		label: m.settings_section_time(),
+		changed: time.changed.length > 0,
+	},
+	{
+		id: "network",
+		label: m.settings_section_network(),
+		changed: network.changed.length > 0,
+	},
+	{
+		id: "services",
+		label: m.settings_section_services(),
+		changed: services.changed.length > 0,
+	},
+	{ id: "interface", label: m.settings_section_interface(), changed: false },
+]);
 
 function splitList(value: string): string[] {
 	return value
@@ -109,49 +164,40 @@ function splitList(value: string): string[] {
 		.filter((v) => v.length > 0);
 }
 
+/** Run a change to the users; a failure is shown and the list read again. */
+async function changeUsers(change: () => Promise<void>): Promise<boolean> {
+	userError = undefined;
+	try {
+		await change();
+		return true;
+	} catch (err) {
+		userError = ConnectError.from(err).rawMessage;
+		await loadUsers();
+		return false;
+	}
+}
+
+async function submitRole(
+	select: HTMLSelectElement,
+	username: string,
+): Promise<void> {
+	const role = Number(select.value);
+	if (await changeUsers(() => setUserRole(username, role))) return;
+	// The saved role is still the same, so Svelte would leave the refused one shown.
+	const saved = getUsers().find((user) => user.username === username);
+	if (saved) select.value = String(saved.role);
+}
+
 async function submitNewUser(event: SubmitEvent): Promise<void> {
 	event.preventDefault();
 	if (!newUsername || !newPassword) return;
-	await createUser(newUsername, newPassword, newRole);
+	const created = await changeUsers(() =>
+		createUser(newUsername, newPassword, newRole),
+	);
+	if (!created) return;
 	newUsername = "";
 	newPassword = "";
 	newRole = UserRole.READ_ONLY;
-}
-
-async function saveTime(event: SubmitEvent): Promise<void> {
-	event.preventDefault();
-	if (!timeForm) return;
-	await setTimeSettings({
-		ntpEnabled: timeForm.ntpEnabled,
-		ntpServers: splitList(timeForm.ntpServers),
-		timezone: timeForm.timezone,
-		currentTime: settings?.time?.currentTime,
-		synchronized: settings?.time?.synchronized ?? false,
-	});
-}
-
-async function saveNetwork(event: SubmitEvent): Promise<void> {
-	event.preventDefault();
-	if (!networkForm) return;
-	await setNetworkSettings({
-		mode: networkForm.mode,
-		ipAddress: networkForm.ipAddress,
-		gateway: networkForm.gateway,
-		dnsServers: splitList(networkForm.dnsServers),
-		hostname: networkForm.hostname,
-		macAddress: settings?.network?.macAddress ?? "",
-	});
-}
-
-async function saveServices(event: SubmitEvent): Promise<void> {
-	event.preventDefault();
-	if (!serviceForm) return;
-	await setServiceSettings({
-		sshEnabled: serviceForm.sshEnabled,
-		sshPort: serviceForm.sshPort,
-		snmpEnabled: serviceForm.snmpEnabled,
-		httpEnabled: serviceForm.httpEnabled,
-	});
 }
 </script>
 
@@ -161,222 +207,209 @@ async function saveServices(event: SubmitEvent): Promise<void> {
 
 <PageHeader title={m.settings_title()} />
 
-<div class="flex flex-col gap-4">
-	<!-- Users & permissions -->
-	<Panel title={m.settings_section_users()}>
-		<table class="w-full text-sm">
-			<thead class="bg-surface text-left text-foreground-muted">
-				<tr>
-					<th class="px-3 py-2 font-medium">{m.settings_users_username()}</th>
-					<th class="px-3 py-2 font-medium">{m.settings_users_role()}</th>
-					<th class="px-3 py-2 text-right font-medium">{m.settings_users_col_actions()}</th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each users as user (user.username)}
-					<tr class="border-t border-border">
-						<td class="px-3 py-1.5 font-medium">{user.username}</td>
-						<td class="px-3 py-1.5">
-							<select
-								value={user.role}
-								onchange={(e) => setUserRole(user.username, Number(e.currentTarget.value))}
-								class="rounded-md border border-border bg-surface px-2 py-1 text-sm"
-							>
-								{#each roleOptions as role (role)}
-									<option value={role}>{roleLabel[role]}</option>
-								{/each}
-							</select>
-						</td>
-						<td class="px-3 py-1.5 text-right">
-							<Button
-								variant="ghost"
-								size="icon"
-								aria-label={m.settings_users_delete()}
-								onclick={() => deleteUser(user.username)}
-							>
-								<Trash2 class="size-4" aria-hidden="true" />
-							</Button>
-						</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
+<div class="grid items-start gap-x-8 gap-y-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
+	<nav aria-label={m.settings_title()} class="hidden lg:sticky lg:top-6 lg:mt-9 lg:block">
+		<ul class="border-t-2 border-border-strong text-sm">
+			{#each sections as section (section.id)}
+				<li>
+					<a
+						href="#{section.id}"
+						class="nav-row min-h-row border-border px-3.5"
+					>
+						{section.label}
+						{#if section.changed}
+							<span class="ml-1 font-bold text-accent" aria-hidden="true">*</span>
+						{/if}
+					</a>
+				</li>
+			{/each}
+		</ul>
+	</nav>
 
-		<form class="flex flex-wrap items-end gap-3 border-t border-border p-3" onsubmit={submitNewUser}>
-			<label class="flex flex-col gap-1 text-sm">
-				<span class="text-foreground-muted">{m.settings_users_username()}</span>
-				<input
-					bind:value={newUsername}
-					required
-					class="rounded-md border border-border bg-surface px-2 py-1"
-				/>
-			</label>
-			<label class="flex flex-col gap-1 text-sm">
-				<span class="text-foreground-muted">{m.settings_users_password()}</span>
-				<input
-					type="password"
-					bind:value={newPassword}
-					required
-					class="rounded-md border border-border bg-surface px-2 py-1"
-				/>
-			</label>
-			<label class="flex flex-col gap-1 text-sm">
-				<span class="text-foreground-muted">{m.settings_users_role()}</span>
-				<select bind:value={newRole} class="rounded-md border border-border bg-surface px-2 py-1">
-					{#each roleOptions as role (role)}
-						<option value={role}>{roleLabel[role]}</option>
-					{/each}
-				</select>
-			</label>
-			<Button type="submit" size="sm">{m.settings_users_create()}</Button>
-		</form>
-	</Panel>
+	<div class="flex min-w-0 flex-col gap-8">
+		<div id="users" class="scroll-mt-6">
+			<!-- Users & permissions -->
+			<Panel title={m.settings_section_users()}>
+				<Table>
+					<thead>
+						<tr>
+							<th>{m.settings_users_username()}</th>
+							<th>{m.settings_users_role()}</th>
+							<th class="text-right">{m.settings_users_col_actions()}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each users as user (user.username)}
+							<tr>
+								<td class="font-medium">{user.username}</td>
+								<td>
+									<select
+										value={user.role}
+										onchange={(e) => submitRole(e.currentTarget, user.username)}
+										class="field"
+									>
+										{#each roleOptions as role (role)}
+											<option value={role}>{roleLabel[role]}</option>
+										{/each}
+									</select>
+								</td>
+								<td class="text-right">
+									<Button
+										variant="ghost"
+										size="icon"
+										aria-label={m.settings_users_delete()}
+										onclick={() => changeUsers(() => deleteUser(user.username))}
+									>
+										<Trash2 class="size-4" aria-hidden="true" />
+									</Button>
+								</td>
+							</tr>
+						{/each}
+					</tbody>
+				</Table>
 
-	<!-- Time -->
-	<Panel title={m.settings_section_time()}>
-		{#if timeForm}
-			<form class="flex flex-col gap-4 p-4" onsubmit={saveTime}>
-				<label class="flex items-center gap-2 text-sm">
-					<input type="checkbox" bind:checked={timeForm.ntpEnabled} class="size-4" />
-					<span>{m.settings_time_ntp()}</span>
-				</label>
-				<div class="grid gap-4 sm:grid-cols-2">
-					<label class="flex flex-col gap-1 text-sm">
-						<span class="text-foreground-muted">{m.settings_time_timezone()}</span>
-						<input bind:value={timeForm.timezone} class="rounded-md border border-border bg-surface px-2 py-1" />
-					</label>
-					<label class="flex flex-col gap-1 text-sm">
-						<span class="text-foreground-muted">{m.settings_time_servers()}</span>
-						<input bind:value={timeForm.ntpServers} class="rounded-md border border-border bg-surface px-2 py-1 font-mono" />
-					</label>
-				</div>
-				<dl class="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
-					<div>
-						<dt class="text-foreground-muted">{m.settings_time_synced()}</dt>
-						<dd>
-							<Badge variant={settings?.time?.synchronized ? "ok" : "warn"}>
-								{settings?.time?.synchronized ? m.label_yes() : m.label_no()}
-							</Badge>
-						</dd>
-					</div>
-					<div class="col-span-2">
-						<dt class="text-foreground-muted">{m.settings_time_current()}</dt>
-						<dd class="font-mono">
-							{settings?.time?.currentTime
-								? timestampDate(settings.time.currentTime).toISOString()
-								: "—"}
-						</dd>
-					</div>
-				</dl>
-				<div>
-					<Button type="submit" size="sm">{m.settings_save()}</Button>
-				</div>
-			</form>
-		{/if}
-	</Panel>
+				{#if userError !== undefined}
+					<Notice tone="error" headline={m.users_change_failed()} role="alert" class="mt-3">
+						{userError}
+					</Notice>
+				{/if}
 
-	<!-- Network -->
-	<Panel title={m.settings_section_network()}>
-		{#if networkForm}
-			<form class="flex flex-col gap-4 p-4" onsubmit={saveNetwork}>
-				<div class="grid gap-4 sm:grid-cols-2">
-					<label class="flex flex-col gap-1 text-sm">
-						<span class="text-foreground-muted">{m.settings_network_hostname()}</span>
-						<input bind:value={networkForm.hostname} class="rounded-md border border-border bg-surface px-2 py-1" />
+				<form class="flex flex-wrap items-end gap-3 px-3.5 py-3" onsubmit={submitNewUser}>
+					<label class="flex grow flex-col gap-1 text-sm sm:grow-0">
+						<span class="text-foreground-muted">{m.settings_users_username()}</span>
+						<input
+							bind:value={newUsername}
+							required
+							class="field"
+						/>
 					</label>
-					<label class="flex flex-col gap-1 text-sm">
-						<span class="text-foreground-muted">{m.settings_network_mode()}</span>
-						<select bind:value={networkForm.mode} class="rounded-md border border-border bg-surface px-2 py-1">
-							<option value={AddressMode.DHCP}>{m.address_mode_dhcp()}</option>
-							<option value={AddressMode.STATIC}>{m.address_mode_static()}</option>
+					<label class="flex grow flex-col gap-1 text-sm sm:grow-0">
+						<span class="text-foreground-muted">{m.settings_users_password()}</span>
+						<input
+							type="password"
+							bind:value={newPassword}
+							required
+							class="field"
+						/>
+					</label>
+					<label class="flex grow flex-col gap-1 text-sm sm:grow-0">
+						<span class="text-foreground-muted">{m.settings_users_role()}</span>
+						<select bind:value={newRole} class="field">
+							{#each roleOptions as role (role)}
+								<option value={role}>{roleLabel[role]}</option>
+							{/each}
 						</select>
 					</label>
-					<label class="flex flex-col gap-1 text-sm">
-						<span class="text-foreground-muted">{m.settings_network_ip()}</span>
-						<input
-							bind:value={networkForm.ipAddress}
-							disabled={networkForm.mode === AddressMode.DHCP}
-							class="rounded-md border border-border bg-surface px-2 py-1 font-mono disabled:opacity-50"
-						/>
-					</label>
-					<label class="flex flex-col gap-1 text-sm">
-						<span class="text-foreground-muted">{m.settings_network_gateway()}</span>
-						<input
-							bind:value={networkForm.gateway}
-							disabled={networkForm.mode === AddressMode.DHCP}
-							class="rounded-md border border-border bg-surface px-2 py-1 font-mono disabled:opacity-50"
-						/>
-					</label>
-					<label class="flex flex-col gap-1 text-sm">
-						<span class="text-foreground-muted">{m.settings_network_dns()}</span>
-						<input bind:value={networkForm.dnsServers} class="rounded-md border border-border bg-surface px-2 py-1 font-mono" />
-					</label>
-					<div class="flex flex-col gap-1 text-sm">
-						<span class="text-foreground-muted">{m.settings_network_mac()}</span>
-						<span class="px-2 py-1 font-mono text-foreground-muted">{settings?.network?.macAddress ?? "—"}</span>
-					</div>
-				</div>
-				<div>
-					<Button type="submit" size="sm">{m.settings_save()}</Button>
-				</div>
-			</form>
-		{/if}
-	</Panel>
-
-	<!-- Services -->
-	<Panel title={m.settings_section_services()}>
-		{#if serviceForm}
-			<form class="flex flex-col gap-4 p-4" onsubmit={saveServices}>
-				<div class="grid gap-4 sm:grid-cols-2">
-					<label class="flex items-center gap-2 text-sm">
-						<input type="checkbox" bind:checked={serviceForm.sshEnabled} class="size-4" />
-						<span>{m.settings_services_ssh()}</span>
-					</label>
-					<label class="flex flex-col gap-1 text-sm">
-						<span class="text-foreground-muted">{m.settings_services_ssh_port()}</span>
-						<input
-							type="number"
-							bind:value={serviceForm.sshPort}
-							min="1"
-							max="65535"
-							class="w-28 rounded-md border border-border bg-surface px-2 py-1 tabular-nums"
-						/>
-					</label>
-					<label class="flex items-center gap-2 text-sm">
-						<input type="checkbox" bind:checked={serviceForm.snmpEnabled} class="size-4" />
-						<span>{m.settings_services_snmp()}</span>
-					</label>
-					<label class="flex items-center gap-2 text-sm">
-						<input type="checkbox" bind:checked={serviceForm.httpEnabled} class="size-4" />
-						<span>{m.settings_services_http()}</span>
-					</label>
-				</div>
-				<div>
-					<Button type="submit" size="sm">{m.settings_save()}</Button>
-				</div>
-			</form>
-		{/if}
-	</Panel>
-
-	<!-- Appliance -->
-	<Panel title={m.nav_system()}>
-		<div class="flex flex-col gap-6 p-4">
-			<div class="flex max-w-xs flex-col gap-2">
-				<span class="text-sm font-medium">{m.settings_language()}</span>
-				<LanguageSwitcher />
-			</div>
-			<div class="flex flex-col gap-1">
-				<span class="text-sm font-medium">{m.settings_telemetry()}</span>
-				<span class="text-foreground-muted">
-					{PUBLIC_OTEL_ENABLED ? m.settings_telemetry_on() : m.settings_telemetry_off()}
-				</span>
-			</div>
-			<div class="flex flex-col gap-1">
-				<span class="text-sm font-medium">{m.settings_runtime()}</span>
-				<span class="text-foreground-muted">
-					{runningInTauri() ? m.runtime_desktop() : m.runtime_browser()}
-				</span>
-			</div>
+					<Button type="submit">{m.settings_users_create()}</Button>
+				</form>
+			</Panel>
 		</div>
-	</Panel>
+		<div id="time" class="scroll-mt-6">
+			<!-- Time -->
+			<Panel title={m.settings_section_time()}>
+				{#if time.value}
+					<form onsubmit={submit(time)}>
+						<SettingRow label={timeLabels.ntpEnabled} changed={time.changed.includes("ntpEnabled")} inline>
+							<input type="checkbox" bind:checked={time.value.ntpEnabled} class="size-5 justify-self-start" />
+						</SettingRow>
+						<SettingRow label={timeLabels.timezone} changed={time.changed.includes("timezone")}>
+							<input bind:value={time.value.timezone} class="field font-mono" />
+						</SettingRow>
+						<SettingRow label={timeLabels.ntpServers} changed={time.changed.includes("ntpServers")}>
+							<input bind:value={time.value.ntpServers} class="field font-mono" />
+						</SettingRow>
+						<SettingRow label={m.settings_time_synced()} control={false}>
+							<span>
+								<Badge variant={settings?.time?.synchronized ? "ok" : "warn"}>
+									{settings?.time?.synchronized ? m.label_yes() : m.label_no()}
+								</Badge>
+							</span>
+						</SettingRow>
+						<SettingRow label={m.settings_time_current()} control={false}>
+							<span class="font-mono">
+								{settings?.time?.currentTime
+									? timestampDate(settings.time.currentTime).toISOString()
+									: "—"}
+							</span>
+						</SettingRow>
+						<SaveBar draft={time} labels={timeLabels} />
+					</form>
+				{/if}
+			</Panel>
+		</div>
+		<div id="network" class="scroll-mt-6">
+			<!-- Network -->
+			<Panel title={m.settings_section_network()}>
+				{#if network.value}
+					<form onsubmit={submit(network)}>
+						<SettingRow label={networkLabels.hostname} changed={network.changed.includes("hostname")}>
+							<input bind:value={network.value.hostname} class="field font-mono" />
+						</SettingRow>
+						<SettingRow label={networkLabels.mode} changed={network.changed.includes("mode")}>
+							<select bind:value={network.value.mode} class="field">
+								<option value={AddressMode.DHCP}>{m.address_mode_dhcp()}</option>
+								<option value={AddressMode.STATIC}>{m.address_mode_static()}</option>
+							</select>
+						</SettingRow>
+						<SettingRow label={networkLabels.ipAddress} changed={network.changed.includes("ipAddress")}>
+							<input bind:value={network.value.ipAddress} class="field font-mono" disabled={network.value.mode === AddressMode.DHCP} />
+						</SettingRow>
+						<SettingRow label={networkLabels.gateway} changed={network.changed.includes("gateway")}>
+							<input bind:value={network.value.gateway} class="field font-mono" disabled={network.value.mode === AddressMode.DHCP} />
+						</SettingRow>
+						<SettingRow label={networkLabels.dnsServers} changed={network.changed.includes("dnsServers")}>
+							<input bind:value={network.value.dnsServers} class="field font-mono" />
+						</SettingRow>
+						<SettingRow label={m.settings_network_mac()} control={false}>
+							<span class="font-mono">{settings?.network?.macAddress ?? "—"}</span>
+						</SettingRow>
+						<SaveBar draft={network} labels={networkLabels} />
+					</form>
+				{/if}
+			</Panel>
+		</div>
+		<div id="services" class="scroll-mt-6">
+			<!-- Services -->
+			<Panel title={m.settings_section_services()}>
+				{#if services.value}
+					<form onsubmit={submit(services)}>
+						<SettingRow label={serviceLabels.sshEnabled} changed={services.changed.includes("sshEnabled")} inline>
+							<input type="checkbox" bind:checked={services.value.sshEnabled} class="size-5 justify-self-start" />
+						</SettingRow>
+						<SettingRow label={serviceLabels.sshPort} changed={services.changed.includes("sshPort")}>
+							<input
+								type="number"
+								bind:value={services.value.sshPort}
+								min="1"
+								max="65535"
+								required
+								class="field w-28 font-mono"
+							/>
+						</SettingRow>
+						<SettingRow label={serviceLabels.snmpEnabled} changed={services.changed.includes("snmpEnabled")} inline>
+							<input type="checkbox" bind:checked={services.value.snmpEnabled} class="size-5 justify-self-start" />
+						</SettingRow>
+						<SettingRow label={serviceLabels.httpEnabled} changed={services.changed.includes("httpEnabled")} inline>
+							<input type="checkbox" bind:checked={services.value.httpEnabled} class="size-5 justify-self-start" />
+						</SettingRow>
+						<SaveBar draft={services} labels={serviceLabels} />
+					</form>
+				{/if}
+			</Panel>
+		</div>
+		<div id="interface" class="scroll-mt-6">
+			<!-- What this browser shows, not the device. -->
+			<Panel title={m.settings_section_interface()}>
+				<SettingRow label={m.settings_language()} control={false}>
+					<LanguageSwitcher />
+				</SettingRow>
+				<SettingRow label={m.settings_telemetry()} control={false}>
+					<span>{PUBLIC_OTEL_ENABLED ? m.settings_telemetry_on() : m.settings_telemetry_off()}</span>
+				</SettingRow>
+				<SettingRow label={m.settings_runtime()} control={false}>
+					<span>{runningInTauri() ? m.runtime_desktop() : m.runtime_browser()}</span>
+				</SettingRow>
+			</Panel>
+		</div>
+	</div>
 </div>

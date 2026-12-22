@@ -104,7 +104,7 @@ function onkey(token: string): void {
 					kvmConnected = false;
 				}}
 				disabled={nodes.length === 0}
-				class="rounded-md border border-border bg-surface px-2 py-1 text-sm disabled:opacity-50"
+				class="field"
 			>
 				{#if nodes.length === 0}
 					<option>{m.remote_no_nodes()}</option>
@@ -122,7 +122,7 @@ function onkey(token: string): void {
 					onchange={(e) => {
 						selectedTargetId = e.currentTarget.value;
 					}}
-					class="rounded-md border border-border bg-surface px-2 py-1 text-sm"
+					class="field"
 				>
 					{#each serialTargets as target (target.id)}
 						<option value={target.id}>{target.label}</option>
@@ -147,7 +147,7 @@ function onkey(token: string): void {
 </div>
 
 <!-- Only the subwindows the node advertises are rendered (capability-driven). -->
-<div class={hasKvm && hasSerial ? "grid gap-4 xl:grid-cols-3" : "grid gap-4"}>
+<div class={["grid grid-cols-1 gap-4", hasKvm && hasSerial && "xl:grid-cols-3"]}>
 	{#if hasKvm}
 		<Panel title={m.remote_kvm()} class={hasSerial ? "h-[440px] xl:col-span-2" : "h-[440px]"}>
 			{#snippet actions()}
@@ -172,7 +172,7 @@ function onkey(token: string): void {
 
 	{#if hasSerial}
 		<Panel title={m.remote_serial()} class="h-[440px]">
-			<div class="h-full bg-[#0b0f17] p-2">
+			<div class="h-full bg-terminal p-2">
 				<SerialConsole bind:this={serial} nodeId={serialEndpoint} class="h-full" />
 			</div>
 		</Panel>

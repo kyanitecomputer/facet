@@ -60,6 +60,10 @@ test("the node page shows the device's identity and its current power state", as
 	await signIn(page);
 	await page.getByRole("link", { name: "System" }).click();
 	await expect(page).toHaveURL(/\/nodes\/mj11-bmc$/);
+	await expect(page.getByRole("link", { name: "System" })).toHaveAttribute(
+		"aria-current",
+		"page",
+	);
 	await expect(page.getByText("Back to nodes")).toHaveCount(0);
 
 	await expect(page.getByText("MJ11-EC1")).toBeVisible();
@@ -69,9 +73,18 @@ test("the node page shows the device's identity and its current power state", as
 	const power = page.locator("section", { hasText: "Power" });
 	await expect(power.getByText("On", { exact: true })).toBeVisible();
 
-	await power.getByRole("button", { name: "Force off" }).click();
+	// Asking starts at the safe choice, and either answer returns the focus.
+	const forceOff = power.getByRole("button", { name: "Force off" });
+	await forceOff.click();
+	await expect(power.getByRole("button", { name: "Cancel" })).toBeFocused();
+	await page.keyboard.press("Escape");
+	await expect(forceOff).toBeFocused();
+	await expect(power.getByText("On", { exact: true })).toBeVisible();
+
+	await forceOff.click();
 	await power.getByRole("button", { name: "Confirm" }).click();
 	await expect(power.getByText("Off", { exact: true })).toBeVisible();
+	await expect(forceOff).toBeFocused();
 });
 
 test("settings load and save over ConnectRPC", async ({ page }) => {
@@ -91,10 +104,71 @@ test("settings load and save over ConnectRPC", async ({ page }) => {
 	await expect(page.getByLabel("Hostname")).toHaveValue("bmc-lab");
 });
 
+test("an edited setting is marked unsaved until it is discarded", async ({
+	page,
+}) => {
+	await signIn(page);
+	await page.getByRole("link", { name: "Settings" }).click();
+
+	const hostname = page.getByLabel("Hostname");
+	await expect(hostname).toHaveValue("mj11-bmc");
+	const form = page.locator("form", { has: hostname });
+	await expect(form.getByRole("button", { name: "Save" })).toBeDisabled();
+
+	await hostname.fill("bmc-lab");
+	await expect(form.getByRole("status")).toContainText(
+		"Unsaved changes Hostname",
+	);
+	const discard = form.getByRole("button", { name: "Discard" });
+	await discard.click();
+	await expect(hostname).toHaveValue("mj11-bmc");
+	await expect(form.getByRole("status")).toContainText("No unsaved changes");
+	// Tab goes on from Discard, although it has just disabled itself.
+	await page.keyboard.press("Tab");
+	await expect(form.getByRole("button", { name: "Save" })).toBeFocused();
+});
+
 test("the node list leads to the only device", async ({ page }) => {
 	await signIn(page);
 	await page.goto("/nodes");
 	await expect(page).toHaveURL(/\/nodes\/mj11-bmc$/);
+});
+
+test("on a phone the navigation is a menu", async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await signIn(page);
+
+	const menu = page.getByRole("button", { name: "Menu" });
+	const settings = page.getByRole("link", { name: "Settings" });
+	await expect(menu).toHaveAttribute("aria-expanded", "false");
+	await expect(settings).toBeHidden();
+
+	await menu.press("Enter");
+	await expect(menu).toHaveAttribute("aria-expanded", "true");
+	await page.keyboard.press("Tab");
+	await expect(page.getByRole("link", { name: "Dashboard" })).toBeFocused();
+	await page.keyboard.press("Escape");
+	await expect(menu).toBeFocused();
+	await expect(settings).toBeHidden();
+
+	await menu.click();
+	await settings.click();
+	await expect(page).toHaveURL(/\/settings$/);
+	await expect(settings).toBeHidden();
+});
+
+test("on a phone only the content scrolls, not the page", async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await signIn(page);
+	await page.getByRole("button", { name: "Menu" }).click();
+	await page.getByRole("link", { name: "Settings" }).click();
+	await expect(page.getByLabel("Hostname")).toHaveValue("mj11-bmc");
+
+	const overflow = await page.evaluate(() => {
+		const { scrollWidth, scrollHeight } = document.documentElement;
+		return [scrollWidth - innerWidth, scrollHeight - innerHeight];
+	});
+	expect(overflow).toEqual([0, 0]);
 });
 
 test("users can be created and removed", async ({ page }) => {

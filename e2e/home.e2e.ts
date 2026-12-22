@@ -18,6 +18,7 @@ test("unauthenticated visit is redirected to the login page", async ({
 	await page.goto("/");
 	await expect(page).toHaveURL(/\/login$/);
 	await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+	await expect(page.getByText("Mock backend")).toBeVisible();
 });
 
 test("rejects invalid credentials", async ({ page }) => {
@@ -83,9 +84,12 @@ test("navigates to the nodes route and lists mock inventory", async ({
 	page,
 }) => {
 	await signIn(page);
-	await page.getByRole("link", { name: "Nodes" }).click();
+	const nodes = page.getByRole("link", { name: "Nodes" });
+	await expect(nodes).not.toHaveAttribute("aria-current");
+	await nodes.click();
 
 	await expect(page).toHaveURL(/\/nodes$/);
+	await expect(nodes).toHaveAttribute("aria-current", "page");
 	await expect(page.getByRole("heading", { name: "Nodes" })).toBeVisible();
 
 	// The default rack-mixed mock scenario reports a switch, a BMC, and an RMC.
@@ -150,6 +154,21 @@ test("remote page shows console panels and a toggleable keyboard", async ({
 	await expect(page.getByRole("button", { name: "q" })).toHaveCount(0);
 	await page.getByRole("button", { name: "Keyboard" }).click();
 	await expect(page.getByRole("button", { name: "q" })).toBeVisible();
+});
+
+test("the remote page fits a phone, with the keyboard open too", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 320, height: 640 });
+	await signIn(page);
+	await page.goto("/remote");
+	await page.getByRole("button", { name: "Keyboard" }).click();
+	await expect(page.getByText("(mock)")).toBeVisible();
+
+	const overflow = await page
+		.locator("main")
+		.evaluate((main) => main.scrollWidth - main.clientWidth);
+	expect(overflow).toBe(0);
 });
 
 test("the KVM subwindow is omitted for a switch and present for a BMC", async ({

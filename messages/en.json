@@ -48,6 +48,7 @@
 	"error_title": "Something went wrong",
 	"error_home": "Back to overview",
 	"nav_system": "System",
+	"nav_menu": "Menu",
 	"nav_dashboard": "Dashboard",
 	"nav_remote": "Remote",
 	"nav_monitoring": "Monitoring",
@@ -231,5 +232,14 @@
 	"system_section": "System",
 	"system_manufacturer": "Manufacturer",
 	"login_session_expired": "Your session has ended. Sign in again.",
-	"login_logout_unconfirmed": "The device did not confirm the sign-out. Your session may still be open."
+	"login_logout_unconfirmed": "The device did not confirm the sign-out. Your session may still be open.",
+	"settings_unsaved": "Unsaved changes",
+	"settings_no_changes": "No unsaved changes",
+	"settings_discard": "Discard",
+	"settings_section_interface": "This interface",
+	"load_error": "This page's data could not be loaded.",
+	"power_failed": "The power action failed.",
+	"power_unconfirmed": "The device did not answer, so the power action may still happen.",
+	"users_change_failed": "The user change failed.",
+	"settings_save_failed": "Saving failed, the changes are still here."
 }
