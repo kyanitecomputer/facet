@@ -128,6 +128,106 @@ test("an edited setting is marked unsaved until it is discarded", async ({
 	await expect(form.getByRole("button", { name: "Save" })).toBeFocused();
 });
 
+test("leaving with unsaved settings asks first", async ({ page }) => {
+	await signIn(page);
+	await page.getByRole("link", { name: "Settings" }).click();
+	const hostname = page.getByLabel("Hostname");
+	await expect(hostname).toHaveValue("mj11-bmc");
+	await hostname.fill("bmc-lab");
+
+	const dashboard = page.getByRole("link", { name: "Dashboard" });
+	const dialog = page.getByRole("alertdialog", { name: "Unsaved changes" });
+	const stay = dialog.getByRole("button", { name: "Stay" });
+	await dashboard.click();
+	await expect(stay).toBeFocused();
+	await page.keyboard.press("Enter");
+	await expect(dialog).toBeHidden();
+	await expect(dashboard).toBeFocused();
+	await expect(page).toHaveURL(/\/settings$/);
+
+	await page.goBack();
+	await expect(stay).toBeFocused();
+	await page.keyboard.press("Escape");
+	await expect(dialog).toBeHidden();
+	await expect(page).toHaveURL(/\/settings$/);
+	await expect(hostname).toHaveValue("bmc-lab");
+
+	// Links to a section of the same page do not leave it.
+	await page.getByRole("link", { name: "Network" }).click();
+	await expect(page).toHaveURL(/#network$/);
+	await expect(dialog).toBeHidden();
+
+	await dashboard.click();
+	await dialog.getByRole("button", { name: "Leave and discard" }).click();
+	await expect(page).toHaveURL(/\/$/);
+	await page.getByRole("link", { name: "Settings" }).click();
+	await expect(hostname).toHaveValue("mj11-bmc");
+});
+
+test("the back button leaves once the changes are discarded", async ({
+	page,
+}) => {
+	await signIn(page);
+	await page.getByRole("link", { name: "System" }).click();
+	await page.getByRole("link", { name: "Settings" }).click();
+	await page.getByLabel("Hostname").fill("bmc-lab");
+
+	await page.goBack();
+	await page.getByRole("button", { name: "Leave and discard" }).click();
+	await expect(page).toHaveURL(/\/nodes\/mj11-bmc$/);
+	await page.goForward();
+	await expect(page.getByLabel("Hostname")).toHaveValue("mj11-bmc");
+});
+
+test("signing out with unsaved settings asks first", async ({ page }) => {
+	await signIn(page);
+	await page.getByRole("link", { name: "Settings" }).click();
+	const hostname = page.getByLabel("Hostname");
+	await hostname.fill("bmc-lab");
+
+	const signOut = page.getByRole("button", { name: "Sign out" });
+	await signOut.click();
+	await page.getByRole("button", { name: "Stay" }).click();
+	await expect(signOut).toBeFocused();
+	await expect(hostname).toHaveValue("bmc-lab");
+
+	await signOut.click();
+	await page.getByRole("button", { name: "Leave and discard" }).click();
+	await expect(page).toHaveURL(/\/login$/);
+	await expect(page.getByLabel("Password")).toBeVisible();
+});
+
+test("signing out without unsaved settings does not ask", async ({ page }) => {
+	await signIn(page);
+	await page.getByRole("link", { name: "Settings" }).click();
+	await expect(page.getByLabel("Hostname")).toHaveValue("mj11-bmc");
+	await page.getByRole("button", { name: "Sign out" }).click();
+	await expect(page).toHaveURL(/\/login$/);
+});
+
+test("the browser asks before a reload drops unsaved settings", async ({
+	page,
+}) => {
+	await signIn(page);
+	await page.getByRole("link", { name: "Settings" }).click();
+	const hostname = page.getByLabel("Hostname");
+	const asked: string[] = [];
+	page.on("dialog", (dialog) => {
+		asked.push(dialog.type());
+		void dialog.accept();
+	});
+
+	await expect(hostname).toHaveValue("mj11-bmc");
+	await page.reload();
+	await expect(hostname).toHaveValue("mj11-bmc");
+	expect(asked).toEqual([]);
+
+	await hostname.fill("bmc-lab");
+	await page.reload();
+	await expect(hostname).toHaveValue("mj11-bmc");
+	expect(asked).toEqual(["beforeunload"]);
+});
+
 test("the colour scheme can follow the system again", async ({ page }) => {
 	const html = page.locator("html");
 	await page.emulateMedia({ colorScheme: "light" });
@@ -234,6 +334,23 @@ test("a lost session cookie returns to the login page with a notice", async ({
 	await expect(
 		page.getByRole("heading", { name: "Device overview" }),
 	).toBeVisible();
+});
+
+test("unsaved settings do not hold back an ended session", async ({
+	page,
+	context,
+}) => {
+	await signIn(page);
+	await page.getByRole("link", { name: "Settings" }).click();
+	const hostname = page.getByLabel("Hostname");
+	await hostname.fill("bmc-lab");
+	await context.clearCookies();
+	await page
+		.locator("form", { has: hostname })
+		.getByRole("button", { name: "Save" })
+		.click();
+	await expect(page).toHaveURL(/\/login$/);
+	await expect(page.getByLabel("Password")).toBeVisible();
 });
 
 test("the German UI is complete on the single-node views", async ({ page }) => {

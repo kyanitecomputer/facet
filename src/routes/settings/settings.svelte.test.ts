@@ -16,6 +16,7 @@ import { requestSubjects } from "#lib/transport/subjects.ts";
 import Page from "./+page.svelte";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_OTEL_ENABLED: false }));
+vi.mock("$app/navigation", () => ({ beforeNavigate: vi.fn(), goto: vi.fn() }));
 
 const device = createMockTransport(vega);
 
