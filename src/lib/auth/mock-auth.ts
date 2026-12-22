@@ -63,8 +63,13 @@ function adminSession() {
 	};
 }
 
-/** Build a client backed by an in-process mock AuthService. */
-export function createMockAuthClient(): AuthClient {
+/**
+ * Build a client backed by an in-process mock AuthService. It offers no single
+ * sign-on unless `providers` says so, as nothing could complete one.
+ */
+export function createMockAuthClient(
+	providers: { name: string; enabled: boolean }[] = [],
+): AuthClient {
 	const transport = createRouterTransport((router) => {
 		router.service(AuthService, {
 			login({ username, password }) {
@@ -81,6 +86,7 @@ export function createMockAuthClient(): AuthClient {
 				}
 				return adminSession();
 			},
+			listOIDCProviders: () => ({ providers }),
 			logout() {
 				clearSessionCookie();
 				return {};

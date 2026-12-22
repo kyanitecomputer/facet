@@ -115,6 +115,19 @@ function classify(err: unknown): AuthError {
 	return "auth_unavailable";
 }
 
+/**
+ * Names of the single sign-on providers to offer on the login page. None if the
+ * backend does not implement the call, as single sign-on is then not available.
+ */
+export async function fetchLoginProviders(): Promise<string[]> {
+	try {
+		const res = await client?.listOIDCProviders({});
+		return res?.providers.filter((p) => p.enabled).map((p) => p.name) ?? [];
+	} catch {
+		return [];
+	}
+}
+
 /** Attempt sign-in. On success the session is stored reactively. */
 export async function login(creds: Credentials): Promise<LoginResult> {
 	if (!client) return { ok: false, error: "auth_unavailable" };
