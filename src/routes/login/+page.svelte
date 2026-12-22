@@ -1,10 +1,11 @@
 <script lang="ts">
+import { brand } from "#brand";
 import {
 	fetchLoginProviders,
 	isLogoutUnconfirmed,
 	isSessionExpired,
 } from "#lib/auth/auth.svelte.ts";
-import { brand } from "#lib/brand.ts";
+import BrandMark from "#lib/components/BrandMark.svelte";
 import LanguageSwitcher from "#lib/components/LanguageSwitcher.svelte";
 import LoginArt from "#lib/components/LoginArt.svelte";
 import ThemeToggle from "#lib/components/ThemeToggle.svelte";
@@ -48,7 +49,7 @@ async function onsubmit(event: SubmitEvent) {
 </script>
 
 <svelte:head>
-	<title>{m.app_name()} · {m.login_title()}</title>
+	<title>{brand.name} · {m.login_title()}</title>
 </svelte:head>
 
 <div class="grid min-h-screen grid-cols-1 lg:grid-cols-[minmax(0,32rem)_1fr]">
@@ -60,13 +61,10 @@ async function onsubmit(event: SubmitEvent) {
 		</div>
 
 		<div class="mx-auto w-full max-w-sm">
-			<div class="mb-8 flex items-center gap-2.5">
-				<img src={brand.logo} alt="" class="h-9 w-auto" />
-				<span class="text-lg font-semibold">{brand.name}</span>
-			</div>
+			<BrandMark class="mb-8" />
 
 			<h1 class="text-2xl font-semibold tracking-tight">{m.login_welcome()}</h1>
-			<p class="mt-1.5 text-sm text-foreground-muted">{m.login_subtitle()}</p>
+			<p class="mt-1.5 text-sm text-foreground-muted">{m.login_subtitle({ vendor: brand.vendor })}</p>
 
 			{#if isSessionExpired()}
 				<p class="mt-4 rounded-md border border-warn/40 bg-warn/5 px-3 py-2 text-sm" role="status">

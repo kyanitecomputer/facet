@@ -1,4 +1,5 @@
 <script lang="ts">
+import { brand } from "#brand";
 import PageHeader from "#lib/components/PageHeader.svelte";
 import { Badge, type BadgeVariant } from "#lib/components/ui/index.ts";
 import { m } from "#lib/paraglide/messages.js";
@@ -79,7 +80,7 @@ const visible = $derived(
 </script>
 
 <svelte:head>
-	<title>{m.app_name()} · {m.logs_title()}</title>
+	<title>{brand.name} · {m.logs_title()}</title>
 </svelte:head>
 
 <PageHeader title={m.logs_title()} subtitle={m.logs_subtitle()} />

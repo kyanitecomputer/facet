@@ -2,6 +2,7 @@
 import { NodeAvailability } from "@kyanite/schema/schema/v1/node_pb";
 import { SensorType } from "@kyanite/schema/schema/v1/sensor_pb";
 import Star from "@lucide/svelte/icons/star";
+import { brand } from "#brand";
 import MetricCard from "#lib/components/MetricCard.svelte";
 import PageHeader from "#lib/components/PageHeader.svelte";
 import {
@@ -118,7 +119,7 @@ const telemetrySeries = $derived<TimeSeriesSeries[]>(
 </script>
 
 <svelte:head>
-	<title>{m.app_name()} · {device ? m.overview_title_device() : m.overview_title()}</title>
+	<title>{brand.name} · {device ? m.overview_title_device() : m.overview_title()}</title>
 </svelte:head>
 
 <PageHeader

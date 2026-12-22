@@ -2,6 +2,7 @@
 import type { SerialTarget } from "@kyanite/schema/schema/v1/node_pb";
 import Keyboard from "@lucide/svelte/icons/keyboard";
 import Maximize from "@lucide/svelte/icons/maximize";
+import { brand } from "#brand";
 import PageHeader from "#lib/components/PageHeader.svelte";
 import Panel from "#lib/components/Panel.svelte";
 import SerialConsole from "#lib/components/SerialConsole.svelte";
@@ -87,7 +88,7 @@ function onkey(token: string): void {
 </script>
 
 <svelte:head>
-	<title>{m.app_name()} · {m.remote_title()}</title>
+	<title>{brand.name} · {m.remote_title()}</title>
 </svelte:head>
 
 <div class="flex flex-wrap items-start justify-between gap-4">

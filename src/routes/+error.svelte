@@ -1,11 +1,12 @@
 <script lang="ts">
+import { brand } from "#brand";
 import { Button } from "#lib/components/ui/index.ts";
 import { m } from "#lib/paraglide/messages.js";
 import { page } from "$app/state";
 </script>
 
 <svelte:head>
-	<title>{m.app_name()} · {page.status}</title>
+	<title>{brand.name} · {page.status}</title>
 </svelte:head>
 
 <div class="grid min-h-full place-items-center text-center">

@@ -67,6 +67,7 @@
 		}
 	},
 	"imports": {
+		"#brand": "./src/lib/brand/kyanite/vein.ts",
 		"#lib/*": "./src/lib/*"
 	}
 }

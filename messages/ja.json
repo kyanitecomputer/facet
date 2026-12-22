@@ -1,6 +1,5 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
-	"app_name": "Facet",
 	"app_description": "組み込みルーター、スイッチ、BMC、RMC ソフトウェアスタックのコントロールプレーン。",
 	"nav_overview": "概要",
 	"nav_nodes": "ノード",
@@ -12,7 +11,7 @@
 	"status_error": "エラー",
 	"login_title": "サインイン",
 	"login_welcome": "おかえりなさい",
-	"login_subtitle": "Kyanite コントロールプレーンにサインインします。",
+	"login_subtitle": "{vendor} コントロールプレーンにサインインします。",
 	"login_username": "ユーザー名",
 	"login_password": "パスワード",
 	"login_submit": "サインイン",

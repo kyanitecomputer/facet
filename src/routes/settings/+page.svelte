@@ -3,6 +3,7 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { UserRole } from "@kyanite/schema/schema/v1/auth_pb";
 import { AddressMode } from "@kyanite/schema/schema/v1/settings_pb";
 import Trash2 from "@lucide/svelte/icons/trash-2";
+import { brand } from "#brand";
 import LanguageSwitcher from "#lib/components/LanguageSwitcher.svelte";
 import PageHeader from "#lib/components/PageHeader.svelte";
 import Panel from "#lib/components/Panel.svelte";
@@ -155,7 +156,7 @@ async function saveServices(event: SubmitEvent): Promise<void> {
 </script>
 
 <svelte:head>
-	<title>{m.app_name()} · {m.settings_title()}</title>
+	<title>{brand.name} · {m.settings_title()}</title>
 </svelte:head>
 
 <PageHeader title={m.settings_title()} />

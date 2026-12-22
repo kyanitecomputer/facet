@@ -1,5 +1,7 @@
 <script lang="ts">
+import { brand } from "#brand";
 import { getSession } from "#lib/auth/auth.svelte.ts";
+import BrandMark from "#lib/components/BrandMark.svelte";
 import LanguageSwitcher from "#lib/components/LanguageSwitcher.svelte";
 import StatusBadge from "#lib/components/StatusBadge.svelte";
 import ThemeToggle from "#lib/components/ThemeToggle.svelte";
@@ -32,14 +34,9 @@ async function signOut(): Promise<void> {
 
 <aside
 	class="flex w-60 shrink-0 flex-col border-r border-border bg-surface-muted"
-	aria-label={m.app_name()}
+	aria-label={brand.name}
 >
-	<div class="flex items-center gap-2 px-5 py-4">
-		<span class="grid size-8 place-items-center rounded bg-accent text-accent-foreground font-bold">
-			F
-		</span>
-		<span class="text-lg font-semibold">{m.app_name()}</span>
-	</div>
+	<BrandMark class="px-5 py-4" />
 
 	<nav class="flex-1 overflow-y-auto px-3 py-2">
 		<ul class="flex flex-col gap-1">

@@ -1,6 +1,5 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
-	"app_name": "Facet",
 	"app_description": "Steuerungsebene für eingebettete Router-, Switch-, BMC- und RMC-Softwarestacks.",
 	"nav_overview": "Übersicht",
 	"nav_nodes": "Knoten",
@@ -12,7 +11,7 @@
 	"status_error": "Fehler",
 	"login_title": "Anmelden",
 	"login_welcome": "Willkommen zurück",
-	"login_subtitle": "Bei der Kyanite-Steuerungsebene anmelden.",
+	"login_subtitle": "Bei der {vendor}-Steuerungsebene anmelden.",
 	"login_username": "Benutzername",
 	"login_password": "Passwort",
 	"login_submit": "Anmelden",

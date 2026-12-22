@@ -2,12 +2,14 @@
 /**
  * LoginArt — decorative "space" panel shown beside the login form.
  *
- * A static CSS backdrop: gradient sky, starfield and horizon glow. Purely
- * decorative, hence aria-hidden — it carries no information a screen-reader
- * user needs.
+ * A static CSS backdrop (gradient sky + starfield + horizon glow) with the
+ * brand's login image over it, if it has one. Purely decorative, hence
+ * aria-hidden — it carries no information a screen-reader user needs.
  *
  * (An animated three.js scene for it lives dormant in $lib/anim/login-scene.)
  */
+import { brand } from "#brand";
+
 interface Props {
 	class?: string;
 }
@@ -22,8 +24,16 @@ const { class: className = "" }: Props = $props();
 	<div class="login-art-stars absolute inset-0"></div>
 	<div class="login-art-glow absolute inset-x-0 bottom-0 h-1/3"></div>
 
+	{#if brand.loginImage}
+		<img
+			src={brand.loginImage}
+			alt=""
+			class="absolute left-1/2 top-1/2 w-[80%] max-w-[760px] -translate-x-1/2 -translate-y-1/2"
+		/>
+	{/if}
+
 	<div class="absolute inset-x-0 bottom-0 p-10 text-right">
-		<p class="text-sm font-medium text-white/70">Kyanite control plane</p>
+		<p class="text-sm font-medium text-white/70">{brand.vendor} {brand.name}</p>
 	</div>
 </div>
 
