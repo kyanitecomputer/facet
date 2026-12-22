@@ -241,5 +241,9 @@
 	"power_failed": "電源操作に失敗しました。",
 	"power_unconfirmed": "デバイスが応答しませんでした。電源操作は実行される可能性があります。",
 	"users_change_failed": "ユーザーの変更に失敗しました。",
-	"settings_save_failed": "保存に失敗しました。変更は残っています。"
+	"settings_save_failed": "保存に失敗しました。変更は残っています。",
+	"settings_theme": "配色",
+	"theme_system": "システムに合わせる",
+	"theme_light": "ライト",
+	"theme_dark": "ダーク"
 }
