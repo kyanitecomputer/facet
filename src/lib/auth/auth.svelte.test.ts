@@ -1,7 +1,9 @@
-import { UserRole } from "@kyanite/schema/schema/v1/auth_pb";
+import { createClient, createRouterTransport } from "@connectrpc/connect";
+import { AuthService, UserRole } from "@kyanite/schema/schema/v1/auth_pb";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
 	expireSession,
+	fetchLoginProviders,
 	getSession,
 	isAuthenticated,
 	isSessionExpired,
@@ -64,6 +66,28 @@ describe("auth store (mock AuthService client)", () => {
 
 		await login({ username: "admin", password: "admin" });
 		expect(isSessionExpired()).toBe(false);
+	});
+
+	it("offers only the enabled single sign-on providers", async () => {
+		expect(await fetchLoginProviders()).toEqual([]);
+
+		registerAuthClient(
+			createMockAuthClient([
+				{ name: "Google", enabled: true },
+				{ name: "Okta", enabled: false },
+			]),
+		);
+		expect(await fetchLoginProviders()).toEqual(["Google"]);
+	});
+
+	it("offers no single sign-on when the backend does not implement it", async () => {
+		registerAuthClient(
+			createClient(
+				AuthService,
+				createRouterTransport((router) => router.service(AuthService, {})),
+			),
+		);
+		expect(await fetchLoginProviders()).toEqual([]);
 	});
 
 	it("does not flag expiry when nobody was signed in", () => {

@@ -92,6 +92,7 @@ and generates **Go, TypeScript, and Rust**. The backend consumes the Go output
 | `Login` | `LoginRequest{username,password}` | `LoginResponse` | On success **also `Set-Cookie`** the refresh cookie |
 | `GetCurrentUser` | `GetCurrentUserRequest{}` | `GetCurrentUserResponse` | **Cookie-authed**; boot + refresh endpoint (re-mints access token) |
 | `Logout` | `LogoutRequest{}` | `LogoutResponse{}` | Clear/revoke the cookie server-side |
+| `ListOIDCProviders` | `ListOIDCProvidersRequest{}` | `ListOIDCProvidersResponse` | **Public**; the login page offers the `enabled` ones (§3.6) |
 
 `LoginResponse` / `GetCurrentUserResponse` fields:
 
@@ -104,7 +105,7 @@ must_change_password : bool            # LoginResponse only
 ```
 
 Defined-but-not-yet-consumed by the client (safe to stub/implement later):
-`ChangePassword`, the WebAuthn flows and the OIDC provider/principal RPCs. The
+`ChangePassword`, the WebAuthn flows and the OIDC management RPCs. The
 client does not call them yet (`UserService` is used by the Settings page, §3a).
 
 ### 3.3 Cookie requirements (backend-owned)
@@ -141,6 +142,25 @@ The client maps `ConnectError.code` to a user message:
 - The client gate (redirect to `/login`) is **UX only**. Every SPA route is
   reachable client-side; **real protection is each API requiring a valid token**.
   Unauthorized calls must fail server-side — the UI just renders dataless.
+
+### 3.6 Single sign-on and passkeys on the login page
+
+The login page shows only the password form until the backend offers more.
+
+- **Single sign-on.** `ListOIDCProviders` is called without a session. Each
+  provider with `enabled` gets a button "Continue with `name`". Names must be
+  unique and URL-safe (letters, digits, `-`, `_`), as they are part of the URL
+  below. An empty list or any error, such as `Unimplemented`, means none.
+- **Starting it (needed, not in the schema).** The button navigates to
+  `GET /api/auth/oidc/{name}`. The backend redirects to the provider's
+  authorization endpoint with `state`, `nonce` and PKCE, and handles the callback
+  itself. On success it sets the session cookie (§3.3) and redirects
+  to `/`, where `GetCurrentUser` restores the session; on failure it redirects to
+  `/login`. The cookie holding `state` needs `SameSite=Lax`, because the callback
+  is a cross-site navigation.
+- **Passkeys (needed, not in the schema).** Nothing tells the client whether the
+  device accepts passkeys, so the page does not offer them. It needs a public
+  answer, for example a `passkey_login` field next to the provider list.
 
 ---
 
@@ -397,6 +417,6 @@ The Connect base URL (`/api/connect`) is currently a constant in the client
 
 These exist in the schema but the client does not call them yet — implement when
 the matching UI lands: `ChangePassword`, WebAuthn/passkeys, OIDC
-(providers/principals), sensor `GetSensor`/`ListSensors`/alerts, config/state
+(provider management/principals), sensor `GetSensor`/`ListSensors`/alerts, config/state
 services, `ManagementService.ListSystems`. TanStack Query is deferred until the
 data paths are benchmarked.

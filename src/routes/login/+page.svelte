@@ -1,5 +1,6 @@
 <script lang="ts">
 import {
+	fetchLoginProviders,
 	isLogoutUnconfirmed,
 	isSessionExpired,
 } from "#lib/auth/auth.svelte.ts";
@@ -8,25 +9,22 @@ import LanguageSwitcher from "#lib/components/LanguageSwitcher.svelte";
 import LoginArt from "#lib/components/LoginArt.svelte";
 import ThemeToggle from "#lib/components/ThemeToggle.svelte";
 import { Button } from "#lib/components/ui/index.ts";
-import WorkosMark from "#lib/components/WorkosMark.svelte";
 import { signIn } from "#lib/connection.ts";
 import { m } from "#lib/paraglide/messages.js";
+import { PUBLIC_USE_MOCK } from "$app/env/public";
 import { goto } from "$app/navigation";
 
 let username = $state("");
 let password = $state("");
 let error = $state<string | null>(null);
 let submitting = $state(false);
+let providers = $state<string[]>([]);
 
-/**
- * Federated sign-in (Google / SAML SSO). The provider buttons are wired but
- * the control plane does not expose an OAuth/OIDC redirect endpoint yet, so
- * for now this surfaces an honest "not configured" message. When the backend
- * lands, this becomes the redirect kick-off (window.location = authorize URL).
- */
-async function onSso(_provider: "google" | "saml") {
-	error = m.login_sso_unavailable();
-}
+$effect(() => {
+	void fetchLoginProviders().then((names) => {
+		providers = names;
+	});
+});
 
 async function onsubmit(event: SubmitEvent) {
 	event.preventDefault();
@@ -53,8 +51,8 @@ async function onsubmit(event: SubmitEvent) {
 	<title>{m.app_name()} · {m.login_title()}</title>
 </svelte:head>
 
-<div class="grid min-h-screen lg:grid-cols-[minmax(0,32rem)_1fr]">
-	<!-- Left: the sign-in form. Holds every auth option we support. -->
+<div class="grid min-h-screen grid-cols-1 lg:grid-cols-[minmax(0,32rem)_1fr]">
+	<!-- Left: the sign-in form. -->
 	<div class="relative flex flex-col justify-center px-6 py-12 sm:px-12 lg:px-16">
 		<div class="absolute right-4 top-4 flex items-center gap-1">
 			<LanguageSwitcher />
@@ -119,29 +117,30 @@ async function onsubmit(event: SubmitEvent) {
 				</Button>
 			</form>
 
-			<div class="my-6 flex items-center gap-3 text-xs text-foreground-muted">
-				<span class="h-px flex-1 bg-border"></span>
-				{m.login_sso_divider()}
-				<span class="h-px flex-1 bg-border"></span>
-			</div>
+			{#if providers.length > 0}
+				<div class="my-6 flex items-center gap-3 text-xs text-foreground-muted">
+					<span class="h-px flex-1 bg-border"></span>
+					{m.login_sso_divider()}
+					<span class="h-px flex-1 bg-border"></span>
+				</div>
 
-			<div class="flex flex-col gap-2">
-				<Button variant="outline" onclick={() => onSso("google")}>
-					<svg class="size-4" viewBox="0 0 24 24" aria-hidden="true">
-						<path fill="#4285F4" d="M23.06 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h6.2a5.3 5.3 0 0 1-2.3 3.48v2.89h3.72c2.18-2 3.44-4.96 3.44-8.38Z"/>
-						<path fill="#34A853" d="M12 24c3.1 0 5.7-1.03 7.6-2.78l-3.72-2.89c-1.03.69-2.35 1.1-3.88 1.1-2.98 0-5.5-2.01-6.4-4.72H1.76v2.98A11.99 11.99 0 0 0 12 24Z"/>
-						<path fill="#FBBC05" d="M5.6 14.71a7.2 7.2 0 0 1 0-4.42V7.31H1.76a12 12 0 0 0 0 10.38l3.84-2.98Z"/>
-						<path fill="#EA4335" d="M12 4.75c1.68 0 3.2.58 4.39 1.72l3.29-3.29C17.7 1.2 15.1 0 12 0A11.99 11.99 0 0 0 1.76 6.31l3.84 2.98C6.5 6.76 9.02 4.75 12 4.75Z"/>
-					</svg>
-					{m.login_sso_google()}
-				</Button>
-				<Button variant="outline" onclick={() => onSso("saml")}>
-					<WorkosMark class="size-4" />
-					{m.login_sso_saml()}
-				</Button>
-			</div>
+				<div class="flex flex-col gap-2">
+					{#each providers as name}
+						<!-- The backend redirects to the provider, so leave the SPA. -->
+						<Button
+							variant="outline"
+							href="/api/auth/oidc/{encodeURIComponent(name)}"
+							data-sveltekit-reload
+						>
+							<span class="truncate">{m.login_sso_provider({ name })}</span>
+						</Button>
+					{/each}
+				</div>
+			{/if}
 
-			<p class="mt-6 text-center text-xs text-foreground-muted">{m.login_hint()}</p>
+			{#if PUBLIC_USE_MOCK}
+				<p class="mt-6 text-center text-xs text-foreground-muted">{m.login_hint()}</p>
+			{/if}
 		</div>
 	</div>
 
