@@ -7,6 +7,7 @@ import {
 } from "@kyanite/schema/schema/v1/system_pb";
 import Trash2 from "@lucide/svelte/icons/trash-2";
 import { untrack } from "svelte";
+import { brand } from "#brand";
 import PageHeader from "#lib/components/PageHeader.svelte";
 import Panel from "#lib/components/Panel.svelte";
 import { Badge, Button } from "#lib/components/ui/index.ts";
@@ -159,7 +160,7 @@ function latestValue(sensorId: string, type: SensorType): string {
 </script>
 
 <svelte:head>
-	<title>{m.app_name()} · {node?.name ?? nodeId}</title>
+	<title>{brand.name} · {node?.name ?? nodeId}</title>
 </svelte:head>
 
 {#if getTopology() === "fabric"}

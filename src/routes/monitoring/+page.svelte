@@ -1,4 +1,5 @@
 <script lang="ts">
+import { brand } from "#brand";
 import MetricCard from "#lib/components/MetricCard.svelte";
 import PageHeader from "#lib/components/PageHeader.svelte";
 import { advertisedMetrics } from "#lib/data/capabilities.ts";
@@ -33,7 +34,7 @@ const groups = $derived.by(() => {
 </script>
 
 <svelte:head>
-	<title>{m.app_name()} · {m.monitoring_title()}</title>
+	<title>{brand.name} · {m.monitoring_title()}</title>
 </svelte:head>
 
 <PageHeader title={m.monitoring_title()} subtitle={m.monitoring_subtitle()} />

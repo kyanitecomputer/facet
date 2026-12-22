@@ -60,6 +60,29 @@ consumed type-safely via `$app/env/public`. Because the bundle is static, values
 are inlined at build time — see `.env.example` for the full list (OTLP endpoint,
 telemetry toggle, NATS WebSocket URL, topology).
 
+## Branding
+
+A brand is one directory, `src/lib/brand/kyanite/` by default, holding all a
+rebrand touches:
+
+- `cairn.ts`, `vein.ts`: vendor and product name, logo (optionally another one
+  for the dark scheme), favicon and login picture of each product, with the image
+  files next to them (type `Brand` in `src/lib/brand/brand.ts`);
+- `accent.css`: the action colour for the light and the dark scheme. Hover,
+  selection and the login board follow from it; `src/app.css` holds the rest.
+
+To add one, copy the directory, change it and build with its name, or with an
+absolute path if it lives elsewhere:
+
+```sh
+FACET_BRAND=acme PUBLIC_BOARD_TARGET=cairn pnpm build
+```
+
+`PUBLIC_BOARD_TARGET` picks the product. Only the chosen brand's files end up in
+the bundle. The contrast test covers every directory under `src/lib/brand/`;
+`e2e/example-brand/` is a minimal brand the e2e tests build. The desktop shell has
+its own name and icons in `src-tauri/`.
+
 ## Project layout
 
 ```
@@ -70,6 +93,7 @@ src/
   hooks.client.ts      Client error handling + telemetry bootstrap
   hooks.ts             Locale-aware URL rerouting (Paraglide)
   lib/
+    brand/             Product names, logos and accent colours, per brand
     nats.svelte.ts     Reactive NATS connection manager
     connection.ts      Env-driven transport/auth wiring (real vs. mock)
     transport/         Typed transport port, NATS + ConnectRPC adapters, topology selection

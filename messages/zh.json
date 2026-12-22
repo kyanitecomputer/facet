@@ -1,6 +1,5 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
-	"app_name": "Facet",
 	"app_description": "用于嵌入式路由器、交换机、BMC 和 RMC 软件栈的控制平面。",
 	"nav_overview": "概览",
 	"nav_nodes": "节点",
@@ -12,7 +11,7 @@
 	"status_error": "错误",
 	"login_title": "登录",
 	"login_welcome": "欢迎回来",
-	"login_subtitle": "登录到 Kyanite 控制平面。",
+	"login_subtitle": "登录到 {vendor} 控制平面。",
 	"login_username": "用户名",
 	"login_password": "密码",
 	"login_submit": "登录",

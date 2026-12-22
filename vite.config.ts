@@ -4,6 +4,7 @@ import { sveltekit } from "@sveltejs/kit/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
+import { brandModule } from "./scripts/brand.ts";
 import { bundledPackages } from "./scripts/bundled-packages.ts";
 
 // Tauri expects a fixed dev-server port and prefers uncleared output so its own
@@ -36,6 +37,7 @@ export default defineConfig({
 		watch: { ignored: ["**/src-tauri/**"] },
 	},
 	plugins: [
+		brandModule(),
 		bundledPackages(),
 		tailwindcss(),
 		sveltekit({

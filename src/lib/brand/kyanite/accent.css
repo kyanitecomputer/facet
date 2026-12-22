@@ -1,0 +1,6 @@
+/* The blue of the Kyanite logos, dark enough for text on the light scheme and
+   light enough for the dark one. */
+:root {
+	--brand-light: #1351a6;
+	--brand-dark: #75b0ff;
+}

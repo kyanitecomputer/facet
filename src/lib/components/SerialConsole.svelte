@@ -1,6 +1,7 @@
 <script lang="ts">
 import type { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
+import { brand } from "#brand";
 import { openSerial, type SerialSession } from "#lib/data/serial.ts";
 
 interface Props {
@@ -94,7 +95,7 @@ $effect(() => {
 		// Attach the serial stream when a node is selected and connected.
 		session = node ? openSerial(node, (bytes) => instance.write(bytes)) : null;
 		if (!session) {
-			instance.writeln("Kyanite serial console");
+			instance.writeln(`${brand.vendor} serial console`);
 			instance.writeln("\x1b[2mnot connected — stream will attach here\x1b[0m");
 			instance.write("\r\n$ ");
 		}

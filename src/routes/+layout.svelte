@@ -1,6 +1,6 @@
 <script lang="ts">
+import { brand } from "#brand";
 import { isAuthenticated } from "#lib/auth/auth.svelte.ts";
-import { brand } from "#lib/brand.ts";
 import Sidebar from "#lib/components/Sidebar.svelte";
 import { restoreSession } from "#lib/connection.ts";
 import { goto } from "$app/navigation";

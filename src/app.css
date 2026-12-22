@@ -7,34 +7,16 @@
  * Oxide design system but with a cool, blue-forward palette. Colours are
  * authored in OKLCH for perceptually even steps and predictable contrast.
  *
- * ┌─ HOW TO REBRAND ─────────────────────────────────────────────────────────┐
- * │ Everything visual derives from the variables in the `BRAND TOKENS` block  │
- * │ below. To apply your own colour scheme / brand identity you only need to  │
- * │ override those few variables — either by editing this file, or by         │
- * │ shipping a tiny stylesheet loaded after it, e.g.                          │
- * │                                                                            │
- * │   :root {                                                                  │
- * │     --brand-hue: 145;          (rotate the whole palette to green)         │
- * │     --brand-chroma: 0.17;      (punchier accent)                           │
- * │     --brand-neutral-hue: 150;  (tint surfaces/text to match)               │
- * │   }                                                                        │
- * │                                                                            │
- * │ The semantic tokens (`--surface`, `--accent`, …) and their Tailwind        │
- * │ utility names (`bg-surface`, `text-accent`, …) stay stable, so components  │
- * │ never need to change. Status colours (ok/warn/error) are intentionally     │
- * │ independent of the brand hue so warnings stay legible after a rebrand.     │
- * └────────────────────────────────────────────────────────────────────────┘
+ * The accent is the brand's (`--brand-light`, `--brand-dark`, see src/lib/brand).
+ * Status colours are independent of it so warnings stay legible.
  * ========================================================================== */
 
 /* ----------------------------------------------------------------------------
- * BRAND TOKENS — the single place customers override.
+ * Hues of the login art and the neutrals.
  * -------------------------------------------------------------------------- */
 :root {
-	/* Accent hue (OKLCH hue angle 0–360). ~258 = a confident indigo-blue. */
+	/* Hue of the login art. */
 	--brand-hue: 258;
-	/* Accent saturation. Higher = more vivid brand colour. */
-	--brand-chroma: 0.15;
-
 	/* Surfaces, borders and text carry a faint tint of this hue so the whole UI
 	 * reads as "cool/blue" rather than flat grey. Keep close to --brand-hue. */
 	--brand-neutral-hue: 264;
@@ -52,7 +34,7 @@
 	--foreground: oklch(0.28 0.035 var(--brand-neutral-hue));
 	--foreground-muted: oklch(0.53 0.03 var(--brand-neutral-hue));
 
-	--accent: oklch(0.53 var(--brand-chroma) var(--brand-hue));
+	--accent: var(--brand-light);
 	--accent-foreground: oklch(0.99 0.01 var(--brand-hue));
 
 	--ok: oklch(0.58 0.13 155);
@@ -75,7 +57,7 @@
 		--foreground: oklch(0.96 0.01 var(--brand-neutral-hue));
 		--foreground-muted: oklch(0.72 0.025 var(--brand-neutral-hue));
 
-		--accent: oklch(0.7 0.142 var(--brand-hue));
+		--accent: var(--brand-dark);
 		--accent-foreground: oklch(0.18 0.03 var(--brand-neutral-hue));
 
 		--ok: oklch(0.72 0.15 158);
@@ -93,7 +75,7 @@
 	--foreground: oklch(0.96 0.01 var(--brand-neutral-hue));
 	--foreground-muted: oklch(0.72 0.025 var(--brand-neutral-hue));
 
-	--accent: oklch(0.7 0.142 var(--brand-hue));
+	--accent: var(--brand-dark);
 	--accent-foreground: oklch(0.18 0.03 var(--brand-neutral-hue));
 
 	--ok: oklch(0.72 0.15 158);

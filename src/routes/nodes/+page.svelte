@@ -1,5 +1,6 @@
 <script lang="ts">
 import { NodeAvailability, NodeKind } from "@kyanite/schema/schema/v1/node_pb";
+import { brand } from "#brand";
 import PageHeader from "#lib/components/PageHeader.svelte";
 import { Badge, type BadgeVariant } from "#lib/components/ui/index.ts";
 import { getTopology } from "#lib/connection.ts";
@@ -40,7 +41,7 @@ const availabilityVariant: Record<NodeAvailability, BadgeVariant> = {
 </script>
 
 <svelte:head>
-	<title>{m.app_name()} · {m.nodes_title()}</title>
+	<title>{brand.name} · {m.nodes_title()}</title>
 </svelte:head>
 
 <PageHeader title={m.nodes_title()} />

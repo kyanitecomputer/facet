@@ -1,6 +1,5 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
-	"app_name": "Facet",
 	"app_description": "Control plane for embedded router, switch, BMC and RMC software stacks.",
 	"nav_overview": "Overview",
 	"nav_nodes": "Nodes",
@@ -12,7 +11,7 @@
 	"status_error": "Error",
 	"login_title": "Sign in",
 	"login_welcome": "Welcome back",
-	"login_subtitle": "Sign in to the Kyanite control plane.",
+	"login_subtitle": "Sign in to the {vendor} control plane.",
 	"login_username": "Username",
 	"login_password": "Password",
 	"login_submit": "Sign in",
