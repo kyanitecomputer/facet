@@ -154,12 +154,8 @@ test.describe("screenshots", () => {
 
 	for (const theme of ["dark", "light"] as const) {
 		test(`single-node views (${theme})`, async ({ page }) => {
+			await page.emulateMedia({ colorScheme: theme });
 			await signIn(page);
-			if (theme === "light") {
-				await page
-					.getByRole("button", { name: "Switch to light theme" })
-					.click();
-			}
 			await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
 			const shot = (name: string) =>
 				page.screenshot({ path: `${shotDir}/${name}-${theme}.png` });

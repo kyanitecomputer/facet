@@ -1,9 +1,9 @@
 /**
  * Theme (colour scheme) preference.
  *
- * Dark is the default. The choice is persisted in localStorage and reflected on
- * `<html data-theme="…">`, which `app.css` keys its light/dark tokens off. A
- * tiny inline script in `app.html` applies the stored value before first paint
+ * Follows the system until the user picks one; the pick is kept in
+ * localStorage. `<html data-theme="…">` carries the result, which `app.css`
+ * keys its light/dark tokens off. `static/theme.js` sets it before first paint
  * (no flash); this store keeps it reactive afterwards.
  */
 
@@ -11,38 +11,43 @@ export type Theme = "dark" | "light";
 
 const STORAGE_KEY = "facet-theme";
 
-function readInitial(): Theme {
-	if (typeof document !== "undefined") {
-		const attr = document.documentElement.getAttribute("data-theme");
-		if (attr === "light" || attr === "dark") {
-			return attr;
-		}
-	}
-	if (typeof localStorage !== "undefined") {
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
+
+function storedTheme(): Theme | null {
+	try {
 		const stored = localStorage.getItem(STORAGE_KEY);
-		if (stored === "light" || stored === "dark") {
-			return stored;
-		}
+		return stored === "light" || stored === "dark" ? stored : null;
+	} catch {
+		return null;
 	}
-	return "dark";
 }
 
-let theme = $state<Theme>(readInitial());
+function currentTheme(): Theme {
+	return storedTheme() ?? (systemDark.matches ? "dark" : "light");
+}
+
+let theme = $state<Theme>(currentTheme());
+
+function apply(next: Theme): void {
+	theme = next;
+	document.documentElement.dataset.theme = next;
+}
+
+systemDark.addEventListener("change", () => apply(currentTheme()));
+// Another tab picked a scheme.
+addEventListener("storage", () => apply(currentTheme()));
 
 export function getTheme(): Theme {
 	return theme;
 }
 
-export function setTheme(next: Theme): void {
-	theme = next;
-	if (typeof document !== "undefined") {
-		document.documentElement.setAttribute("data-theme", next);
-	}
-	if (typeof localStorage !== "undefined") {
-		localStorage.setItem(STORAGE_KEY, next);
-	}
-}
-
+/** Switch to the other scheme and remember it over the system's. */
 export function toggleTheme(): void {
-	setTheme(theme === "dark" ? "light" : "dark");
+	const next = theme === "dark" ? "light" : "dark";
+	try {
+		localStorage.setItem(STORAGE_KEY, next);
+	} catch {
+		// Storage is blocked: the choice lasts until the page is reloaded.
+	}
+	apply(next);
 }
