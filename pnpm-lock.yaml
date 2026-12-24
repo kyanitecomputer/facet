@@ -29,6 +29,9 @@ importers:
       '@inlang/paraglide-js':
         specifier: 3.5.0
         version: 3.5.0(typescript@6.0.3)(vite@8.4.1(@types/node@26.6.11)(jiti@2.7.0))
+      '@inlang/plugin-message-format':
+        specifier: 4.6.3
+        version: 4.6.3
       '@kyanite/schema':
         specifier: file:../schema/gen/ts
         version: file:../schema/gen/ts(@bufbuild/protobuf@2.17.0)
@@ -367,6 +370,9 @@ packages:
         optional: true
       vite:
         optional: true
+
+  '@inlang/plugin-message-format@4.6.3':
+    resolution: {integrity: sha512-u0a2x8MhSyEEcejltcgANhKWVfiH/vJG7YtIMxhucKBEGhTfmfl4xw4WTffOovBEItQE7MK6FihPsnYDix3qxQ==}
 
   '@inlang/recommend-sherlock@0.2.2':
     resolution: {integrity: sha512-HKhzE++z+G9ZhiQGChxIB7XJMdVhS93iyNSHWQeMdKrKxqfkLXXQXIV15xB11IvH7qeB00Cca+wtPmFIRwlsrA==}
@@ -1778,6 +1784,11 @@ snapshots:
       vite: 8.4.1(@types/node@26.6.11)(jiti@2.7.0)
     transitivePeerDependencies:
       - typescript
+
+  '@inlang/plugin-message-format@4.6.3':
+    dependencies:
+      '@inlang/sdk': 4.3.1
+      '@sinclair/typebox': 0.31.30
 
   '@inlang/recommend-sherlock@0.2.2':
     dependencies:

@@ -28,6 +28,7 @@
 		"@connectrpc/connect": "2.3.0",
 		"@connectrpc/connect-web": "2.3.0",
 		"@inlang/paraglide-js": "3.5.0",
+		"@inlang/plugin-message-format": "4.6.3",
 		"@kyanite/schema": "file:../schema/gen/ts",
 		"@lucide/svelte": "1.88.0",
 		"@nats-io/jetstream": "3.5.0",

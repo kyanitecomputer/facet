@@ -11,6 +11,20 @@ import { bundledPackages } from "./scripts/bundled-packages.ts";
 // Rust rebuilds don't trigger frontend HMR. See https://tauri.app/start/frontend/sveltekit/
 export default defineConfig({
 	clearScreen: false,
+	build: {
+		rolldownOptions: {
+			// Without its messages Paraglide only warns, and the page stays blank.
+			onLog(level, log, defaultHandler) {
+				if (
+					log.code === "IMPORT_IS_UNDEFINED" &&
+					log.message.includes("virtual:paraglide")
+				) {
+					throw new Error(`missing message: ${log.message}`);
+				}
+				defaultHandler(level, log);
+			},
+		},
+	},
 	// Pre-bundle the protobuf runtime so Vitest does not re-optimize mid-run and
 	// reload a test (which it warns can cause flaky/duplicated runs).
 	optimizeDeps: {
