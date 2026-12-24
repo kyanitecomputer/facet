@@ -99,6 +99,8 @@ SvelteKit's explicit environment variables (`defineEnvVars`), consumed type-safe
   however it got there.
 - **No build scripts.** No package may run install lifecycle scripts
   (`allowBuilds`); one that needs them has to be listed.
+- **No code from a CDN.** The inlang plugin that reads `messages/` comes from the
+  lockfile too, and a build without its messages fails.
 - **No runtime dependencies.** The SPA ships only static, bundled assets, so all
   packages are `devDependencies`.
 - **Security exceptions.** A fix younger than the cooldown may be adopted early
