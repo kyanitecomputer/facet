@@ -22,7 +22,7 @@ export default defineConfig({
 		{
 			// Embedded single node (a BMC) over ConnectRPC, no NATS.
 			name: "single-node",
-			testMatch: "**/single-node.e2e.ts",
+			testMatch: ["**/single-node.e2e.ts", "**/device-bundle.e2e.ts"],
 			use: { baseURL: "http://localhost:4174" },
 		},
 		{
