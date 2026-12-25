@@ -248,5 +248,7 @@
 	"theme_dark": "ダーク",
 	"settings_leave": "このページを離れると破棄されます。",
 	"settings_leave_confirm": "破棄して移動",
-	"settings_leave_stay": "このページに残る"
+	"settings_leave_stay": "このページに残る",
+	"settings_licenses": "サードパーティー製ソフトウェア",
+	"settings_licenses_show": "ライセンスを表示"
 }

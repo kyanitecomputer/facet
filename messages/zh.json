@@ -248,5 +248,7 @@
 	"theme_dark": "深色",
 	"settings_leave": "离开此页面会丢弃这些更改。",
 	"settings_leave_confirm": "离开并放弃",
-	"settings_leave_stay": "留在此页"
+	"settings_leave_stay": "留在此页",
+	"settings_licenses": "第三方软件",
+	"settings_licenses_show": "查看许可证"
 }

@@ -4,6 +4,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { Plugin } from "vite";
+import { LICENSES_FILE, licenseTexts } from "./licenses.ts";
 
 /** Where the list of bundled packages is written, relative to the project. */
 export const BUNDLED_PACKAGES_FILE = ".svelte-kit/bundled-packages.json";
@@ -29,7 +30,7 @@ function generated(): string[] {
  * Records the npm packages whose code ends up in the client bundle, as
  * name@version pairs. Everything is a devDependency because the SPA is
  * compiled, so the lockfile alone can't tell which packages ship; the SBOM
- * step uses this list to cut the lockfile SBOM down to the shipped set.
+ * step uses this list to cut the lockfile SBOM down to the shipped set. Their license texts go into the build.
  */
 export function bundledPackages(): Plugin {
 	return {
@@ -51,8 +52,14 @@ export function bundledPackages(): Plugin {
 			// of the real build, so they redirect it.
 			const file =
 				process.env.FACET_BUNDLED_PACKAGES_FILE ?? BUNDLED_PACKAGES_FILE;
+			const packages = [...found].sort();
 			mkdirSync(dirname(file), { recursive: true });
-			writeFileSync(file, `${JSON.stringify([...found].sort(), null, "\t")}\n`);
+			writeFileSync(file, `${JSON.stringify(packages, null, "\t")}\n`);
+			this.emitFile({
+				type: "asset",
+				fileName: LICENSES_FILE,
+				source: licenseTexts(packages),
+			});
 		},
 	};
 }

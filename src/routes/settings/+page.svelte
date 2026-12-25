@@ -464,6 +464,12 @@ async function submitNewUser(event: SubmitEvent): Promise<void> {
 				<SettingRow label={m.settings_runtime()} control={false}>
 					<span>{runningInTauri() ? m.runtime_desktop() : m.runtime_browser()}</span>
 				</SettingRow>
+				<SettingRow label={m.settings_licenses()} control={false}>
+					<!-- The desktop shell opens no second window. -->
+					<a href="/licenses.txt" target={runningInTauri() ? undefined : "_blank"} class="justify-self-start text-accent underline underline-offset-2 hover:text-accent-hover">
+						{m.settings_licenses_show()}
+					</a>
+				</SettingRow>
 			</Panel>
 		</div>
 	</div>
