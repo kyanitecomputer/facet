@@ -60,6 +60,21 @@ consumed type-safely via `$app/env/public`. Because the bundle is static, values
 are inlined at build time — see `.env.example` for the full list (OTLP endpoint,
 telemetry toggle, NATS WebSocket URL, topology).
 
+## Builds for a device
+
+A build with the embedded topology (`PUBLIC_BOARD_TARGET=cairn`) is served by the
+device it manages. It differs from the others in two ways
+(`scripts/device-build.ts`):
+
+- All of the script is one file. A BMC spends more on the TLS handshake of a
+  connection than on the bytes, and browsers open many connections for many files.
+- `index.html` has a Content-Security-Policy. The server should send the same as a
+  header, with `frame-ancestors 'none'` added, which a page cannot set for itself.
+
+Any build is reproducible: the version is the commit, not the time. It has the
+license texts of the packages in it in `licenses.txt`. A bundled package with a
+license that is not listed in `scripts/licenses.ts` fails the build.
+
 ## Branding
 
 A brand is one directory, `src/lib/brand/kyanite/` by default, holding all a

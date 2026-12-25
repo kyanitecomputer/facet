@@ -1,16 +1,27 @@
+import { execFileSync } from "node:child_process";
 import { paraglideVitePlugin } from "@inlang/paraglide-js";
 import adapter from "@sveltejs/adapter-static";
 import { sveltekit } from "@sveltejs/kit/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { playwright } from "@vitest/browser-playwright";
+import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
 import { brandModule } from "./scripts/brand.ts";
 import { bundledPackages } from "./scripts/bundled-packages.ts";
+import { deviceBuild } from "./scripts/device-build.ts";
+
+// Not the time of the build, which SvelteKit takes otherwise: the same commit
+// gives the same files.
+const version = execFileSync(
+	"git",
+	["describe", "--always", "--dirty", "--abbrev=40", "--exclude=*"],
+	{ encoding: "utf8" },
+).trim();
 
 // Tauri expects a fixed dev-server port and prefers uncleared output so its own
 // logs remain visible. The src-tauri/ crate is excluded from the file watcher so
 // Rust rebuilds don't trigger frontend HMR. See https://tauri.app/start/frontend/sveltekit/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
 	clearScreen: false,
 	build: {
 		rolldownOptions: {
@@ -61,6 +72,8 @@ export default defineConfig({
 			experimental: {
 				forkPreloads: true,
 			},
+			version: { name: version },
+			...deviceBuild(loadEnv(mode, process.cwd(), "PUBLIC_")),
 		}),
 		paraglideVitePlugin({
 			project: "./project.inlang",
@@ -101,4 +114,4 @@ export default defineConfig({
 			},
 		],
 	},
-});
+}));
