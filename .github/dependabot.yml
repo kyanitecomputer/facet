@@ -5,6 +5,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 14
 
   # npm/pnpm dependency bumps, after the 14 days of minimumReleaseAge in
   # pnpm-workspace.yaml. A younger one fails the install in CI.
