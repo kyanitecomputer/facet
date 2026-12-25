@@ -248,5 +248,7 @@
 	"theme_dark": "Dark",
 	"settings_leave": "Leaving this page discards them.",
 	"settings_leave_confirm": "Leave and discard",
-	"settings_leave_stay": "Stay"
+	"settings_leave_stay": "Stay",
+	"settings_licenses": "Third-party software",
+	"settings_licenses_show": "Show licenses"
 }
