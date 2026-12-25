@@ -15,11 +15,6 @@ on:
 permissions:
   contents: read
 
-env:
-  # package.json takes @kyanite/schema from ../schema/gen/ts. Pinned, so that a
-  # facet commit always builds the same; the SBOM names it.
-  SCHEMA_COMMIT: f9ab3335ac3ac237480ae0957c8d4533898d0f1e
-
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -37,7 +32,7 @@ jobs:
       - name: Fetch the schema package
         run: |
           git clone -q https://github.com/kyanitecomputer/schema.git ../schema
-          git -C ../schema checkout -q --detach "$SCHEMA_COMMIT"
+          git -C ../schema checkout -q --detach "$(cat schema-commit)"
 
       - name: Enable Corepack (pnpm)
         run: corepack enable
@@ -108,7 +103,7 @@ jobs:
       - name: Fetch the schema package
         run: |
           git clone -q https://github.com/kyanitecomputer/schema.git ../schema
-          git -C ../schema checkout -q --detach "$SCHEMA_COMMIT"
+          git -C ../schema checkout -q --detach "$(cat schema-commit)"
 
       - name: Install dependencies
         run: corepack enable && pnpm install --frozen-lockfile

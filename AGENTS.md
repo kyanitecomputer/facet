@@ -74,7 +74,8 @@ pnpm tauri dev  # desktop shell
 
 Generated TypeScript bindings come from the shared schema repo (`../schema`,
 `src.kyanite.computer/schema`) and are consumed as the `@kyanite/schema` package.
-Regenerate the schema there, then reinstall here.
+Regenerate the schema there, then reinstall here. `schema-commit` names the
+commit that CI, and Cairn when it embeds Facet, check out.
 
 ## Conventions
 
