@@ -42,6 +42,14 @@ import { requestSubjects } from "#lib/transport/subjects.ts";
 let settings = $state<SystemSettings | null>(null);
 let users = $state<User[]>([]);
 let settingsError = $state<string | null>(null);
+/** Counts the saves, so that a read that began before one is not adopted. */
+let saves = 0;
+
+/** Adopt what the device answered to a save. */
+function saved(reply: SystemSettings | undefined): void {
+	saves++;
+	settings = reply ?? settings;
+}
 
 /** Latest management-plane settings, or null when not loaded. */
 export function getSettings(): SystemSettings | null {
@@ -81,10 +89,12 @@ export async function reloadSettings(
 		GetSettingsRequestSchema,
 		create(GetSettingsRequestSchema, {}),
 	);
+	const before = saves;
 	const replyBytes = await transport.request(
 		requestSubjects.settingsGet,
 		request,
 	);
+	if (saves !== before) return;
 	settings = fromBinary(GetSettingsResponseSchema, replyBytes).settings ?? null;
 }
 
@@ -102,8 +112,7 @@ export async function setTimeSettings(
 		requestSubjects.settingsSetTime,
 		request,
 	);
-	settings =
-		fromBinary(SetTimeSettingsResponseSchema, replyBytes).settings ?? settings;
+	saved(fromBinary(SetTimeSettingsResponseSchema, replyBytes).settings);
 }
 
 /** Persist the management network settings. */
@@ -120,9 +129,7 @@ export async function setNetworkSettings(
 		requestSubjects.settingsSetNetwork,
 		request,
 	);
-	settings =
-		fromBinary(SetNetworkSettingsResponseSchema, replyBytes).settings ??
-		settings;
+	saved(fromBinary(SetNetworkSettingsResponseSchema, replyBytes).settings);
 }
 
 /** Persist the management service toggles. */
@@ -139,9 +146,7 @@ export async function setServiceSettings(
 		requestSubjects.settingsSetServices,
 		request,
 	);
-	settings =
-		fromBinary(SetServiceSettingsResponseSchema, replyBytes).settings ??
-		settings;
+	saved(fromBinary(SetServiceSettingsResponseSchema, replyBytes).settings);
 }
 
 /** Load the user list. */

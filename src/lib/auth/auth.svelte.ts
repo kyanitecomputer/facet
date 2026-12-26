@@ -199,23 +199,28 @@ export async function restore(): Promise<boolean> {
 
 /**
  * Use the session, so that the device does not end it, and take over what
- * changed of it. Returns false if the device says that it is over; anything else
- * that goes wrong is left to the next call.
+ * changed of it. Returns "over" if the device says so, and "changed" if whether
+ * the password must be changed did; what else goes wrong is left to the next call.
  */
-export async function renew(): Promise<boolean> {
+export async function renew(): Promise<"over" | "changed" | "same"> {
 	const c = client;
 	const before = session;
-	if (!c || !before) return true;
+	if (!c || !before) return "same";
 	const isCurrent = () => session === before;
 	try {
 		const res = await retryUnauthenticated(
 			() => c.getCurrentUser({}),
 			isCurrent,
 		);
-		if (isCurrent()) session = toSession(res);
-		return true;
+		if (!isCurrent()) return "same";
+		session = toSession(res);
+		return res.mustChangePassword === before.mustChangePassword
+			? "same"
+			: "changed";
 	} catch (err) {
-		return !isCurrent() || ConnectError.from(err).code !== Code.Unauthenticated;
+		const over =
+			isCurrent() && ConnectError.from(err).code === Code.Unauthenticated;
+		return over ? "over" : "same";
 	}
 }
 

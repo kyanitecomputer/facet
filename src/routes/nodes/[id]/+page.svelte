@@ -90,8 +90,12 @@ const pendingLabel = $derived(
 	powerActions.find((a) => a.type === pendingReset)?.label() ?? "",
 );
 
+/** Counts the actions, so that an older one does not report its state. */
+let resets = 0;
+
 async function confirmReset(): Promise<void> {
 	if (pendingReset === null) return;
+	const reset = ++resets;
 	resetError = undefined;
 	try {
 		powerState = await resetNode(nodeId, pendingReset);
@@ -104,7 +108,7 @@ async function confirmReset(): Promise<void> {
 		};
 		if (!unclear) return;
 		const now = await fetchSystem(id);
-		if (now && id === nodeId) powerState = now.powerState;
+		if (now && id === nodeId && reset === resets) powerState = now.powerState;
 	}
 }
 
