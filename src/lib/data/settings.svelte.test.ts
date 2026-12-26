@@ -53,6 +53,23 @@ describe("settings store", () => {
 		expect(getSettings()?.services?.sshPort).toBe(2222);
 	});
 
+	it("does not adopt a read that a save overtook", async () => {
+		const t = createMockTransport(vega);
+		await loadSettings(t);
+		const go = Promise.withResolvers<void>();
+		const slow = Object.create(t);
+		slow.request = async (subject: string, payload: Uint8Array) => {
+			const old = await t.request(subject, payload);
+			await go.promise;
+			return old;
+		};
+		const read = loadSettings(slow);
+		await setNetworkSettings({ hostname: "newer" }, t);
+		go.resolve();
+		await read;
+		expect(getSettings()?.network?.hostname).toBe("newer");
+	});
+
 	it("rejects a save without a transport", async () => {
 		await expect(setTimeSettings({}, null)).rejects.toThrow();
 		await expect(setNetworkSettings({}, null)).rejects.toThrow();

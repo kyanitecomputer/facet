@@ -186,14 +186,13 @@ export async function restoreSession(): Promise<boolean> {
  * it may be over, or the password may have to be changed now.
  */
 export async function renewSession(): Promise<void> {
-	const before = getSession()?.mustChangePassword;
-	if (!(await renew())) {
+	const result = await renew();
+	if (result === "over") {
 		expireSession();
 		closeBackend();
-		return;
+	} else if (result === "changed") {
+		await openBackend();
 	}
-	const session = getSession();
-	if (session && session.mustChangePassword !== before) await openBackend();
 }
 
 /** Change the own password, and open the backend if that was in the way. */

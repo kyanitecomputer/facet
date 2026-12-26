@@ -89,7 +89,7 @@ describe("restore and renew", () => {
 		expect(call).toHaveBeenCalledTimes(2);
 
 		call.mockImplementationOnce(refuse(Code.Unauthenticated));
-		expect(await settle(renew())).toBe(true);
+		expect(await settle(renew())).toBe("same");
 		expect(call).toHaveBeenCalledTimes(4);
 	});
 
@@ -99,16 +99,33 @@ describe("restore and renew", () => {
 		await restore();
 		expect(getSession()?.mustChangePassword).toBe(false);
 		mustChangePassword = true;
-		await renew();
+		expect(await renew()).toBe("changed");
 		expect(getSession()?.mustChangePassword).toBe(true);
+	});
+
+	it("drop an answer that a change of the password overtook", async () => {
+		const answer = Promise.withResolvers<void>();
+		device({
+			changePassword: () => ({}),
+			getCurrentUser: async () => {
+				await answer.promise;
+				return { username: "ops", mustChangePassword: true };
+			},
+		});
+		await login(credentials);
+		const renewal = renew();
+		await changePassword("secret", "a longer secret");
+		answer.resolve();
+		expect(await settle(renewal)).toBe("same");
+		expect(getSession()?.mustChangePassword).toBe(false);
 	});
 
 	it("tell the end of the session from a device out of reach", async () => {
 		device({ getCurrentUser: refuse(Code.Unavailable) });
 		await login(credentials);
-		expect(await settle(renew())).toBe(true);
+		expect(await settle(renew())).toBe("same");
 		device({ getCurrentUser: refuse(Code.Unauthenticated) });
-		expect(await settle(renew())).toBe(false);
+		expect(await settle(renew())).toBe("over");
 	});
 });
 
