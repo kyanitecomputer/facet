@@ -23,7 +23,7 @@ import {
 } from "#lib/data/fabric.svelte.ts";
 import { formatMetricValue } from "#lib/data/metric-tiles.ts";
 import { formatUptime } from "#lib/data/node-format.ts";
-import { isUnanswered, resetNode } from "#lib/data/power.ts";
+import { resetNode } from "#lib/data/power.ts";
 import {
 	clearSwitch,
 	deleteVlan,
@@ -51,6 +51,7 @@ import {
 import { fetchSystem } from "#lib/data/system.ts";
 import { systemFacts } from "#lib/data/system-facts.ts";
 import { m } from "#lib/paraglide/messages.js";
+import { isUnanswered } from "#lib/transport/unanswered.ts";
 import { page } from "$app/state";
 
 const nodeId = $derived(page.params.id ?? "");
@@ -83,7 +84,7 @@ const powerStateLabel = $derived<Record<PowerState, string>>({
 });
 let powerState = $state<PowerState>(PowerState.UNSPECIFIED);
 let pendingReset = $state<ResetType | null>(null);
-let resetError = $state<string>();
+let resetError = $state.raw<{ unclear: boolean; headline: string }>();
 let system = $state<ManagedSystem | null>(null);
 const pendingLabel = $derived(
 	powerActions.find((a) => a.type === pendingReset)?.label() ?? "",
@@ -95,7 +96,15 @@ async function confirmReset(): Promise<void> {
 	try {
 		powerState = await resetNode(nodeId, pendingReset);
 	} catch (err) {
-		resetError = isUnanswered(err) ? m.power_unconfirmed() : m.power_failed();
+		const id = nodeId;
+		const unclear = isUnanswered(err);
+		resetError = {
+			unclear,
+			headline: unclear ? m.power_unconfirmed() : m.power_failed(),
+		};
+		if (!unclear) return;
+		const now = await fetchSystem(id);
+		if (now && id === nodeId) powerState = now.powerState;
 	}
 }
 
@@ -220,7 +229,7 @@ function latestValue(sensorId: string, type: SensorType): string {
 						</Badge>
 					</div>
 					{#if resetError}
-						<Notice tone="error" headline={resetError} role="alert" />
+						<Notice tone={resetError.unclear ? "warn" : "error"} headline={resetError.headline} role="alert" />
 					{/if}
 					<div class="flex flex-wrap gap-2">
 						{#each powerActions as action (action.type)}

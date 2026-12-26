@@ -1,8 +1,10 @@
 <script lang="ts">
 import { brand } from "#brand";
-import { isAuthenticated } from "#lib/auth/auth.svelte.ts";
+import { getSession, isAuthenticated } from "#lib/auth/auth.svelte.ts";
+import { keepAlive } from "#lib/auth/keep-alive.ts";
 import AppRail from "#lib/components/AppRail.svelte";
-import { restoreSession } from "#lib/connection.ts";
+import PasswordGate from "#lib/components/PasswordGate.svelte";
+import { renewSession, restoreSession } from "#lib/connection.ts";
 import { goto } from "$app/navigation";
 import { page } from "$app/state";
 // Side-effect import: installs the reactive, no-reload locale override before
@@ -14,6 +16,7 @@ import "../app.css";
 let { children } = $props();
 
 const authed = $derived(isAuthenticated());
+const mustChangePassword = $derived(getSession()?.mustChangePassword ?? false);
 const onLoginRoute = $derived(page.url.pathname === "/login");
 
 // True until the boot-time session restore resolves, so the gate doesn't flash
@@ -36,6 +39,10 @@ $effect(() => {
 	});
 });
 
+$effect(() => {
+	if (authed) return keepAlive(renewSession);
+});
+
 // Auth gate (UX only — real protection is the API requiring a valid token):
 // keep unauthenticated users on /login, signed-in users off it.
 $effect(() => {
@@ -56,6 +63,8 @@ $effect(() => {
 	<div class="grid h-screen w-screen place-items-center bg-surface"></div>
 {:else if onLoginRoute}
 	{@render children()}
+{:else if mustChangePassword}
+	<PasswordGate />
 {:else if authed}
 	<div class="flex h-dvh flex-col overflow-hidden lg:flex-row">
 		<AppRail />

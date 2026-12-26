@@ -91,6 +91,7 @@ and generates **Go, TypeScript, and Rust**. The backend consumes the Go output
 |---|---|---|---|
 | `Login` | `LoginRequest{username,password}` | `LoginResponse` | On success **also `Set-Cookie`** the refresh cookie |
 | `GetCurrentUser` | `GetCurrentUserRequest{}` | `GetCurrentUserResponse` | **Cookie-authed**; boot + refresh endpoint (re-mints access token) |
+| `ChangePassword` | `ChangePasswordRequest{current_password,new_password}` | `ChangePasswordResponse{}` | For the session's own account; the session stays, the account's others end |
 | `Logout` | `LogoutRequest{}` | `LogoutResponse{}` | Clear/revoke the cookie server-side |
 | `ListOIDCProviders` | `ListOIDCProvidersRequest{}` | `ListOIDCProvidersResponse` | **Public**; the login page offers the `enabled` ones (§3.6) |
 
@@ -101,11 +102,11 @@ access_token : string                  # short-lived; the NATS connect token
 expires_at   : google.protobuf.Timestamp   # when access_token expires
 username     : string
 role         : UserRole
-must_change_password : bool            # LoginResponse only
+must_change_password : bool            # nothing else is allowed until it is changed
 ```
 
 Defined-but-not-yet-consumed by the client (safe to stub/implement later):
-`ChangePassword`, the WebAuthn flows and the OIDC management RPCs. The
+the WebAuthn flows and the OIDC management RPCs. The
 client does not call them yet (`UserService` is used by the Settings page, §3a).
 
 ### 3.3 Cookie requirements (backend-owned)
@@ -127,11 +128,29 @@ The client maps `ConnectError.code` to a user message:
 
 - `Unauthenticated` / `InvalidArgument` / `PermissionDenied` → "invalid
   credentials" (login form error).
+- `ResourceExhausted` → "too many failed sign-ins".
 - Anything else (incl. transport failure) → "auth service unavailable".
 - `Logout` failing (other than `Unauthenticated`) still signs out locally; the
   login page then says that the device did not confirm it.
-- `GetCurrentUser` failing for **any** reason ⇒ client treats the user as
-  signed-out (so an expired/missing cookie cleanly lands on `/login`).
+- `GetCurrentUser` failing for **any** reason on page load ⇒ client treats the
+  user as signed-out (so an expired/missing cookie cleanly lands on `/login`).
+- `Unauthenticated` for `GetCurrentUser` or a data call: the client asks once
+  more after 0.5 s, then signs out. It never repeats a `Login`.
+- `ChangePassword`: `PermissionDenied` = the current password is wrong (not
+  `Unauthenticated`, which means that the session is over), `InvalidArgument` =
+  the new one is not allowed (the message is shown), `ResourceExhausted` = too
+  many attempts. Wrong ones must be throttled like failed logins.
+- **No answer to a change** (timeout, broken connection, or an error that is no
+  Connect error): the client says that it is unclear whether it was applied and
+  reads the state again. It does not repeat the change.
+
+While `must_change_password` is set, the client shows only the form for it and
+opens no backend. **The backend must enforce that**: every service other than
+the `AuthService` answers `PermissionDenied`.
+
+**Idle timeout.** The client calls `GetCurrentUser` when the user types, clicks,
+scrolls or navigates, at most once a minute; the backend counts it as a use of
+the session.
 
 ### 3.5 What the client does **not** do (backend responsibilities)
 

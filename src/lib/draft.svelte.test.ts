@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 // Copyright (c) The Kyanite Authors
 
+import { Code, ConnectError } from "@connectrpc/connect";
 import { describe, expect, it, vi } from "vitest";
 import { Draft } from "./draft.svelte.ts";
 
@@ -113,13 +114,44 @@ describe("Draft", () => {
 		value.hostname = "lab";
 		await draft.save();
 
-		expect(draft.failed).toBe(true);
+		expect(draft.problem).toBe("failed");
 		expect(draft.saving).toBe(false);
 		expect(draft.changed).toEqual(["hostname"]);
 
 		draft.discard();
-		expect(draft.failed).toBe(false);
+		expect(draft.problem).toBeUndefined();
 		expect(value.hostname).toBe("bmc");
+	});
+
+	it("says that it is unclear when the device does not answer", async () => {
+		const lost = new ConnectError("too late", Code.DeadlineExceeded);
+		const { draft, save, value } = setup(async () => {
+			throw lost;
+		});
+		value.hostname = "lab";
+		await draft.save();
+
+		expect(save).toHaveBeenCalledOnce();
+		expect(draft.problem).toBe("unconfirmed");
+		expect(draft.changed).toEqual(["hostname"]);
+	});
+
+	it("reads what the device has after a save without an answer", async () => {
+		const loaded: string[] = [];
+		const { device, draft, value } = setup(
+			async () => {
+				throw new ConnectError("too late", Code.DeadlineExceeded);
+			},
+			async () => {
+				loaded.push("read");
+				if (loaded.length === 2) device.set({ hostname: "lab" });
+			},
+		);
+		value.hostname = "lab";
+		await draft.save();
+
+		expect(loaded).toHaveLength(2);
+		expect(draft.changed).toEqual([]);
 	});
 
 	it("does not write if the current values cannot be read", async () => {
@@ -130,7 +162,7 @@ describe("Draft", () => {
 		await draft.save();
 
 		expect(save).not.toHaveBeenCalled();
-		expect(draft.failed).toBe(true);
+		expect(draft.problem).toBe("failed");
 		expect(value.hostname).toBe("lab");
 	});
 
@@ -144,7 +176,7 @@ describe("Draft", () => {
 			await draft.save();
 			value.hostname = typed;
 
-			expect(draft.failed).toBe(false);
+			expect(draft.problem).toBeUndefined();
 		},
 	);
 });

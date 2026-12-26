@@ -11,6 +11,7 @@ import {
 	type Transport,
 } from "@connectrpc/connect";
 import {
+	AuthService,
 	CreateUserRequestSchema,
 	ListUsersRequestSchema,
 	ListUsersResponseSchema,
@@ -34,6 +35,7 @@ import { createHttpTransport } from "./connect";
 import { ConnectTransport, UnsupportedSubjectError } from "./connect-transport";
 import { rpcFor, rpcMethods } from "./rpc";
 import { requestSubjects } from "./subjects";
+import { isUnanswered } from "./unanswered";
 
 const inventoryRequest = toBinary(
 	ListInventoryRequestSchema,
@@ -260,5 +262,21 @@ describe("createHttpTransport", () => {
 		expect(headers.get("Connect-Protocol-Version")).toBe("1");
 		expect(headers.get("Content-Type")).toBe("application/proto");
 		expect(headers.has("Authorization")).toBe(false);
+	});
+
+	it.each([
+		["another service", '{"error":{"code":"Base.1.19.NoValidSession"}}', true],
+		["the API", '{"code":"unauthenticated"}', false],
+	])("takes a 401 of %s for what it is", async (_, body, unanswered) => {
+		vi.stubGlobal("fetch", async () => {
+			const headers = { "content-type": "application/json" };
+			return new Response(body, { status: 401, headers });
+		});
+		const err = await createHttpTransport("/api/connect")
+			.unary(AuthService.method.logout, undefined, undefined, undefined, {})
+			.catch((e) => e);
+
+		expect(isUnanswered(err)).toBe(unanswered);
+		expect(err.code === Code.Unauthenticated).toBe(!unanswered);
 	});
 });

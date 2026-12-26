@@ -19,7 +19,12 @@
 import { type Timestamp, timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { UserRole } from "@kyanite/schema/schema/v1/auth_pb";
-import type { AuthClient } from "#lib/transport/connect.ts";
+import {
+	type AuthClient,
+	PASSWORD_TIMEOUT_MS,
+} from "#lib/transport/connect.ts";
+import { retryUnauthenticated } from "#lib/transport/retry.ts";
+import { isUnanswered } from "#lib/transport/unanswered.ts";
 
 export interface Credentials {
 	username: string;
@@ -33,13 +38,32 @@ export interface Session {
 	accessToken: string;
 	/** When the access token expires (drives proactive refresh), or null. */
 	expiresAt: Date | null;
+	/** The device refuses everything else until the password is changed. */
+	mustChangePassword: boolean;
 }
 
-export type AuthError = "invalid_credentials" | "auth_unavailable";
+export type AuthError =
+	| "invalid_credentials"
+	| "throttled"
+	| "auth_unavailable";
 
 export type LoginResult =
 	| { ok: true; session: Session }
 	| { ok: false; error: AuthError };
+
+export type PasswordError =
+	| "wrong_current"
+	/** The new one breaks the rules of the device. */
+	| "rejected"
+	| "throttled"
+	/** No answer: it may have been changed. */
+	| "unconfirmed"
+	| "failed";
+
+export type PasswordResult =
+	| { ok: true }
+	/** `reason` is what the device says, in English. */
+	| { ok: false; error: PasswordError; reason?: string };
 
 /** Fields shared by Login/GetCurrentUser responses, mapped to a Session. */
 interface SessionFields {
@@ -47,6 +71,7 @@ interface SessionFields {
 	expiresAt?: Timestamp;
 	username: string;
 	role: UserRole;
+	mustChangePassword: boolean;
 }
 
 let session = $state<Session | null>(null);
@@ -99,11 +124,15 @@ function toSession(res: SessionFields): Session {
 		role: res.role,
 		accessToken: res.accessToken,
 		expiresAt: res.expiresAt ? timestampDate(res.expiresAt) : null,
+		mustChangePassword: res.mustChangePassword,
 	};
 }
 
-/** Invalid credentials report as such; anything else is a service problem. */
+/** Invalid credentials report as such; most else is a service problem. */
 function classify(err: unknown): AuthError {
+	if (ConnectError.from(err).code === Code.ResourceExhausted) {
+		return "throttled";
+	}
 	if (
 		err instanceof ConnectError &&
 		(err.code === Code.Unauthenticated ||
@@ -150,14 +179,74 @@ export async function login(creds: Credentials): Promise<LoginResult> {
  * Returns whether a session is now active.
  */
 export async function restore(): Promise<boolean> {
-	if (!client) return false;
+	const c = client;
+	if (!c) return false;
 	try {
-		session = toSession(await client.getCurrentUser({}));
+		session = toSession(
+			await retryUnauthenticated(
+				() => c.getCurrentUser({}),
+				() => true,
+			),
+		);
 		return true;
 	} catch {
 		session = null;
 		return false;
 	}
+}
+
+/**
+ * Use the session, so that the device does not end it, and take over what
+ * changed of it. Returns false if the device says that it is over; anything else
+ * that goes wrong is left to the next call.
+ */
+export async function renew(): Promise<boolean> {
+	const c = client;
+	const before = session;
+	if (!c || !before) return true;
+	const isCurrent = () => session === before;
+	try {
+		const res = await retryUnauthenticated(
+			() => c.getCurrentUser({}),
+			isCurrent,
+		);
+		if (isCurrent()) session = toSession(res);
+		return true;
+	} catch (err) {
+		return !isCurrent() || ConnectError.from(err).code !== Code.Unauthenticated;
+	}
+}
+
+/** Change the password of the session's own account. The session stays. */
+export async function changePassword(
+	currentPassword: string,
+	newPassword: string,
+): Promise<PasswordResult> {
+	if (!client) return { ok: false, error: "failed" };
+	try {
+		await client.changePassword(
+			{ currentPassword, newPassword },
+			{ timeoutMs: PASSWORD_TIMEOUT_MS },
+		);
+	} catch (err) {
+		return passwordFailure(err);
+	}
+	if (session) session = { ...session, mustChangePassword: false };
+	return { ok: true };
+}
+
+function passwordFailure(err: unknown): PasswordResult {
+	if (isUnanswered(err)) return { ok: false, error: "unconfirmed" };
+	const { code, rawMessage } = ConnectError.from(err);
+	switch (code) {
+		case Code.PermissionDenied:
+			return { ok: false, error: "wrong_current" };
+		case Code.InvalidArgument:
+			return { ok: false, error: "rejected", reason: rawMessage };
+		case Code.ResourceExhausted:
+			return { ok: false, error: "throttled" };
+	}
+	return { ok: false, error: "failed" };
 }
 
 /** Clear the session and revoke it server-side. Transport teardown is the caller's. */

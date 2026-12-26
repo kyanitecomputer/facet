@@ -26,12 +26,15 @@ import {
 } from "$app/env/public";
 import {
 	type Credentials,
+	changePassword,
 	expireSession,
 	getSession,
 	type LoginResult,
 	login,
 	logout,
+	type PasswordResult,
 	registerAuthClient,
+	renew,
 	restore,
 } from "./auth/auth.svelte";
 import { clearFabric, loadInventory } from "./data/fabric.svelte";
@@ -119,7 +122,7 @@ export async function connectBackend(token?: string): Promise<void> {
 				hasSession: hasSessionCookie,
 			});
 			connectMock(
-				new ConnectTransport(backend, { onUnauthenticated }),
+				new ConnectTransport(backend, { onUnauthenticated, isCurrent }),
 				scenario.name,
 			);
 		} else {
@@ -130,7 +133,7 @@ export async function connectBackend(token?: string): Promise<void> {
 		if (!isCurrent()) return;
 		const requests = new ConnectTransport(
 			createHttpTransport(CONNECT_BASE_URL, { binary: true }),
-			{ onUnauthenticated },
+			{ onUnauthenticated, isCurrent },
 		);
 		if (plan.streams === "nats") {
 			// Not awaited: only the streams depend on it.
@@ -148,11 +151,21 @@ export async function connectBackend(token?: string): Promise<void> {
 	void loadInventory();
 }
 
+/**
+ * Open the backend for the session. Not while the password must be changed: the
+ * device refuses every call until then.
+ */
+async function openBackend(): Promise<void> {
+	const session = getSession();
+	if (!session || session.mustChangePassword) closeBackend();
+	else await connectBackend(session.accessToken);
+}
+
 /** Sign in: authenticate, then open the backend with the minted access token. */
 export async function signIn(creds: Credentials): Promise<LoginResult> {
 	await bootstrapAuth();
 	const result = await login(creds);
-	if (result.ok) await connectBackend(result.session.accessToken);
+	if (result.ok) await openBackend();
 	return result;
 }
 
@@ -164,11 +177,41 @@ export async function signIn(creds: Credentials): Promise<LoginResult> {
 export async function restoreSession(): Promise<boolean> {
 	await bootstrapAuth();
 	const ok = await restore();
-	if (ok) {
-		const session = getSession();
-		if (session) await connectBackend(session.accessToken);
-	}
+	if (ok) await openBackend();
 	return ok;
+}
+
+/**
+ * Use the session, which keeps it open, and follow what somebody else changed:
+ * it may be over, or the password may have to be changed now.
+ */
+export async function renewSession(): Promise<void> {
+	const before = getSession()?.mustChangePassword;
+	if (!(await renew())) {
+		expireSession();
+		closeBackend();
+		return;
+	}
+	const session = getSession();
+	if (session && session.mustChangePassword !== before) await openBackend();
+}
+
+/** Change the own password, and open the backend if that was in the way. */
+export async function replacePassword(
+	current: string,
+	next: string,
+): Promise<PasswordResult> {
+	const result = await changePassword(current, next);
+	if (result.ok) {
+		await openBackend();
+		return result;
+	}
+	if (result.error !== "unconfirmed" && result.error !== "failed") {
+		return result;
+	}
+	// Ask the device how things are now, instead of changing it again.
+	await renewSession();
+	return getSession()?.mustChangePassword === false ? { ok: true } : result;
 }
 
 /** Sign out: drop everything of the session, then revoke it server-side. */

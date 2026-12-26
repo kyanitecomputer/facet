@@ -8,19 +8,12 @@
  */
 
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
-import { Code, ConnectError } from "@connectrpc/connect";
 import {
 	PowerState,
 	ResetRequestSchema,
 	ResetResponseSchema,
 	type ResetType,
 } from "@kyanite/schema/schema/v1/system_pb";
-import {
-	NoRespondersError,
-	PermissionViolationError,
-	RequestError,
-	TimeoutError,
-} from "@nats-io/nats-core";
 import { getTransport } from "#lib/nats.svelte.ts";
 import type { TransportPort } from "#lib/transport/port.ts";
 import { requestSubjects } from "#lib/transport/subjects.ts";
@@ -41,26 +34,4 @@ export async function resetNode(
 		request,
 	);
 	return fromBinary(ResetResponseSchema, replyBytes).powerState;
-}
-
-/**
- * Whether a request failed without a reply: it timed out or the connection
- * broke. The device may have acted on it all the same.
- */
-export function isUnanswered(err: unknown): boolean {
-	if (err instanceof ConnectError) {
-		return (
-			err.code === Code.DeadlineExceeded ||
-			err.code === Code.Canceled ||
-			// What fetch throws for a network error.
-			err.cause instanceof TypeError
-		);
-	}
-	if (err instanceof RequestError) {
-		return !(
-			err.cause instanceof NoRespondersError ||
-			err.cause instanceof PermissionViolationError
-		);
-	}
-	return err instanceof TimeoutError;
 }

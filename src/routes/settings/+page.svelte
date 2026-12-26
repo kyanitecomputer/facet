@@ -35,6 +35,7 @@ import {
 	setThemeChoice,
 	type ThemeChoice,
 } from "#lib/theme.svelte.ts";
+import { isUnanswered } from "#lib/transport/unanswered.ts";
 import { PUBLIC_OTEL_ENABLED } from "$app/env/public";
 import { beforeNavigate, goto } from "$app/navigation";
 
@@ -54,8 +55,8 @@ const roleOptions = [UserRole.READ_ONLY, UserRole.OPERATOR, UserRole.ADMIN];
 let newUsername = $state("");
 let newPassword = $state("");
 let newRole = $state<UserRole>(UserRole.READ_ONLY);
-/** Why the last change to the users failed. */
-let userError = $state<string>();
+/** Why the last change to the users failed; unclear without an answer. */
+let userError = $state.raw<{ unclear: boolean; reason?: string }>();
 
 $effect(() => {
 	void loadSettings();
@@ -219,7 +220,9 @@ async function changeUsers(change: () => Promise<void>): Promise<boolean> {
 		await change();
 		return true;
 	} catch (err) {
-		userError = ConnectError.from(err).rawMessage;
+		userError = isUnanswered(err)
+			? { unclear: true }
+			: { unclear: false, reason: ConnectError.from(err).rawMessage };
 		await loadUsers();
 		return false;
 	}
@@ -316,9 +319,14 @@ async function submitNewUser(event: SubmitEvent): Promise<void> {
 					</tbody>
 				</Table>
 
-				{#if userError !== undefined}
-					<Notice tone="error" headline={m.users_change_failed()} role="alert" class="mt-3">
-						{userError}
+				{#if userError}
+					<Notice
+						tone={userError.unclear ? "warn" : "error"}
+						headline={userError.unclear ? m.users_change_unconfirmed() : m.users_change_failed()}
+						role="alert"
+						class="mt-3"
+					>
+						{userError.reason}
 					</Notice>
 				{/if}
 

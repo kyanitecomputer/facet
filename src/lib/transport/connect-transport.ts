@@ -16,6 +16,7 @@
 import { fromBinary, toBinary } from "@bufbuild/protobuf";
 import { Code, ConnectError, type Transport } from "@connectrpc/connect";
 import type { RequestOptions, Subscription, TransportPort } from "./port";
+import { retryUnauthenticated } from "./retry";
 import { rpcFor } from "./rpc";
 
 /** Raised for a subject that has no Connect mapping (a programming error). */
@@ -32,6 +33,8 @@ export interface ConnectTransportOptions {
 	 * gone (idle timeout, logout elsewhere, restart). The error is still thrown.
 	 */
 	onUnauthenticated?: () => void;
+	/** Whether the session of this transport still is the one of the page. */
+	isCurrent?: () => boolean;
 }
 
 const inertSubscription: Subscription = { unsubscribe() {} };
@@ -54,12 +57,16 @@ export class ConnectTransport implements TransportPort {
 		if (!method) throw new UnsupportedSubjectError(subject);
 
 		try {
-			const res = await this.transport.unary(
-				method,
-				undefined,
-				opts.timeoutMs,
-				undefined,
-				fromBinary(method.input, payload),
+			const res = await retryUnauthenticated(
+				() =>
+					this.transport.unary(
+						method,
+						undefined,
+						opts.timeoutMs,
+						undefined,
+						fromBinary(method.input, payload),
+					),
+				this.opts.isCurrent ?? (() => true),
 			);
 			return toBinary(method.output, res.message);
 		} catch (err) {

@@ -4,9 +4,10 @@
  * Implements the real AuthService contract over a Connect router transport, so
  * the production client code path (createClient → login/getCurrentUser/logout)
  * runs unchanged against an in-memory backend — no HTTP server, no cookie. It
- * accepts the fixed admin/admin credentials and mints a fake admin session.
+ * accepts admin/admin, and new/new for a user whose password must be changed
+ * first, and mints a fake admin session.
  *
- * `getCurrentUser` always succeeds, simulating a valid HttpOnly refresh cookie
+ * `getCurrentUser` goes by the cookie, simulating a valid HttpOnly refresh cookie
  * so reload-survival can be exercised in dev/e2e. Real auth (NATS auth callout,
  * passkeys, OIDC) lives in the backend. Dynamically imported only under
  * PUBLIC_USE_MOCK, so it is tree-shaken from production builds.
@@ -40,10 +41,19 @@ export function hasSessionCookie(): boolean {
 	);
 }
 
-function setSessionCookie(): void {
+/** The user of the session, with a "!" while the password must be changed. */
+function sessionUser(): string | undefined {
+	if (typeof document === "undefined") return undefined;
+	return document.cookie
+		.split("; ")
+		.find((c) => c.startsWith(`${SESSION_COOKIE}=`))
+		?.slice(SESSION_COOKIE.length + 1);
+}
+
+function setSessionCookie(user: string): void {
 	if (typeof document !== "undefined") {
 		// biome-ignore lint/suspicious/noDocumentCookie: mock stands in for the backend's session cookie
-		document.cookie = `${SESSION_COOKIE}=1; path=/; SameSite=Strict`;
+		document.cookie = `${SESSION_COOKIE}=${user}; path=/; SameSite=Strict`;
 	}
 }
 
@@ -54,12 +64,13 @@ function clearSessionCookie(): void {
 	}
 }
 
-function adminSession() {
+function adminSession(user: string) {
 	return {
 		accessToken: "mock-access-token",
 		expiresAt: timestampFromDate(new Date(Date.now() + TOKEN_TTL_MS)),
-		username: "admin",
+		username: user.replace("!", ""),
 		role: UserRole.ADMIN,
+		mustChangePassword: user.endsWith("!"),
 	};
 }
 
@@ -70,21 +81,44 @@ function adminSession() {
 export function createMockAuthClient(
 	providers: { name: string; enabled: boolean }[] = [],
 ): AuthClient {
+	const passwords = new Map([
+		["admin", "admin"],
+		["new", "new"],
+	]);
 	const transport = createRouterTransport((router) => {
 		router.service(AuthService, {
 			login({ username, password }) {
-				if (username === "admin" && password === "admin") {
-					setSessionCookie();
-					return { ...adminSession(), mustChangePassword: false };
+				if (passwords.get(username) !== password) {
+					throw new ConnectError("invalid credentials", Code.Unauthenticated);
 				}
-				throw new ConnectError("invalid credentials", Code.Unauthenticated);
+				const user = password === "new" ? `${username}!` : username;
+				setSessionCookie(user);
+				return adminSession(user);
 			},
 			// Cookie-authed: reload restores the session, a fresh visit does not.
 			getCurrentUser() {
-				if (!hasSessionCookie()) {
-					throw new ConnectError("no session", Code.Unauthenticated);
+				const user = sessionUser();
+				if (!user) throw new ConnectError("no session", Code.Unauthenticated);
+				return adminSession(user);
+			},
+			changePassword({ currentPassword, newPassword }) {
+				const user = sessionUser()?.replace("!", "");
+				if (!user) throw new ConnectError("no session", Code.Unauthenticated);
+				if (passwords.get(user) !== currentPassword) {
+					throw new ConnectError(
+						"the current password is wrong",
+						Code.PermissionDenied,
+					);
 				}
-				return adminSession();
+				if (newPassword.length < 12) {
+					throw new ConnectError(
+						"the password must have 12 to 128 characters",
+						Code.InvalidArgument,
+					);
+				}
+				passwords.set(user, newPassword);
+				setSessionCookie(user);
+				return {};
 			},
 			listOIDCProviders: () => ({ providers }),
 			logout() {

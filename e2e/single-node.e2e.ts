@@ -353,6 +353,57 @@ test("unsaved settings do not hold back an ended session", async ({
 	await expect(page.getByLabel("Password")).toBeVisible();
 });
 
+async function signInAsNew(page: Page): Promise<void> {
+	await page.goto("/login");
+	await page.getByLabel("Username").fill("new");
+	await page.getByLabel("Password").fill("new");
+	await page.getByRole("button", { name: "Sign in" }).click();
+	await expect(
+		page.getByRole("heading", { name: "Change your password" }),
+	).toBeVisible();
+}
+
+test("a password that somebody else set is changed before anything else", async ({
+	page,
+}) => {
+	await signInAsNew(page);
+	// No other page is offered, by URL neither, and a reload does not help.
+	await page.goto("/settings");
+	await expect(
+		page.getByRole("heading", { name: "Change your password" }),
+	).toBeVisible();
+	await expect(page.getByRole("link")).toHaveCount(0);
+
+	const current = page.getByLabel("Current password");
+	const next = page.getByLabel("New password", { exact: true });
+	const repeated = page.getByLabel("Repeat new password");
+	const submit = page.getByRole("button", { name: "Change password" });
+
+	await current.fill("wrong");
+	await next.fill("a longer secret");
+	await repeated.fill("a longer secrets");
+	await submit.click();
+	await expect(page.getByRole("alert")).toContainText("not the same");
+	await repeated.fill("a longer secret");
+	await submit.click();
+	await expect(page.getByRole("alert")).toContainText(
+		"The current password is wrong.",
+	);
+
+	// The page asked for goes on where it was.
+	await current.fill("new");
+	await submit.click();
+	await expect(page.getByLabel("Hostname")).toHaveValue("mj11-bmc");
+});
+
+test("who does not want to change the password can sign out", async ({
+	page,
+}) => {
+	await signInAsNew(page);
+	await page.getByRole("button", { name: "Sign out" }).click();
+	await expect(page).toHaveURL(/\/login$/);
+});
+
 test("the German UI is complete on the single-node views", async ({ page }) => {
 	await signIn(page);
 	await page.getByLabel("Language").selectOption("de");
@@ -391,5 +442,21 @@ test.describe("screenshots", () => {
 			await expect(page.getByLabel("Hostname")).toHaveValue("mj11-bmc");
 			await shot("settings");
 		});
+
+		for (const language of ["en", "de"]) {
+			test(`password change (${theme}, ${language})`, async ({ page }) => {
+				await page.emulateMedia({ colorScheme: theme });
+				await signInAsNew(page);
+				await page.locator("#current-password").fill("wrong");
+				await page.locator("#new-password").fill("a longer secret");
+				await page.locator("#repeated-password").fill("a longer secret");
+				await page.locator("button[type=submit]").click();
+				await expect(page.getByRole("alert")).toBeVisible();
+				await page.getByLabel("Language").selectOption(language);
+				await page.screenshot({
+					path: `${shotDir}/password-${theme}-${language}.png`,
+				});
+			});
+		}
 	}
 });
