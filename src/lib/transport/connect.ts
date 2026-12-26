@@ -18,6 +18,12 @@ import { AuthService } from "@kyanite/schema/schema/v1/auth_pb";
 /** For every call: a device that accepts the connection may still not answer. */
 const TIMEOUT_MS = 10_000;
 
+/**
+ * For a change of the password: the device computes three hashes of 2 s for it,
+ * and may have others to finish first.
+ */
+export const PASSWORD_TIMEOUT_MS = 30_000;
+
 /** Typed client for the generated AuthService. */
 export type AuthClient = Client<typeof AuthService>;
 
@@ -35,9 +41,30 @@ export function createHttpTransport(
 		baseUrl,
 		defaultTimeoutMs: TIMEOUT_MS,
 		useBinaryFormat: opts.binary ?? false,
-		// Carry the HttpOnly session cookie on every call.
-		fetch: (input, init) => fetch(input, { ...init, credentials: "include" }),
+		fetch: apiFetch,
 	});
+}
+
+/**
+ * Fetch with the session cookie. A failure that is no Connect error comes from
+ * something else than the API, and throws like a broken connection. After one,
+ * Chromium sends even a POST again by itself: if the web UI was turned off,
+ * Redfish then answers it with its own 401, which says nothing about the session
+ * here, nor about what the first request did.
+ */
+const apiFetch: typeof fetch = async (input, init) => {
+	const res = await fetch(input, { ...init, credentials: "include" });
+	if (res.ok || (await isConnectError(res.clone()))) return res;
+	throw new TypeError(`HTTP ${res.status}, not from the API`);
+};
+
+async function isConnectError(res: Response): Promise<boolean> {
+	try {
+		const body: unknown = await res.json();
+		return typeof (body as { code?: unknown } | null)?.code === "string";
+	} catch {
+		return false;
+	}
 }
 
 /** Real AuthService client over HTTP at `baseUrl` (e.g. "/api/connect"). */

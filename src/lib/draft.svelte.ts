@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 // Copyright (c) The Kyanite Authors
 
+import { isUnanswered } from "#lib/transport/unanswered.ts";
+
 /** Only plain values: changes inside an object or array would go unnoticed. */
 export type Fields<T> = Record<keyof T, string | number | boolean>;
 
@@ -16,13 +18,13 @@ export class Draft<T extends Fields<T>> {
 	#saved: T | undefined = $derived.by(() => this.#load());
 	#edits = $state<Partial<T>>({});
 	#saving = $state(false);
-	#failed = $state(false);
+	#problem = $state<"failed" | "unconfirmed">();
 	#fields = new Proxy({} as T, {
 		get: (_, key) =>
 			(key in this.#edits ? this.#edits : this.#saved)?.[key as keyof T],
 		set: (_, key, value) => {
 			this.#edits[key as keyof T] = value;
-			this.#failed = false;
+			this.#problem = undefined;
 			this.#prune();
 			return true;
 		},
@@ -58,35 +60,44 @@ export class Draft<T extends Fields<T>> {
 		return this.#saving;
 	}
 
-	/** The last save failed and nothing was edited since; the edits are kept. */
-	get failed(): boolean {
-		return this.#failed;
+	/**
+	 * What went wrong with the last save, until something is edited; the edits are
+	 * kept. "unconfirmed": the device did not answer and may have saved them.
+	 */
+	get problem(): "failed" | "unconfirmed" | undefined {
+		return this.#problem;
 	}
 
 	discard(): void {
 		this.#edits = {};
-		this.#failed = false;
+		this.#problem = undefined;
 	}
 
 	/**
 	 * Save the edits. Those made meanwhile stay unsaved. The device takes only
 	 * whole sections, so the other fields are read again first: they may have
-	 * changed there since the page was opened.
+	 * changed there since the page was opened. Without an answer they are read once
+	 * more, which forgets the edits if the device did save them.
 	 */
 	async save(): Promise<void> {
 		if (!this.#saved || this.#saving || this.changed.length === 0) return;
 		const submitted = $state.snapshot(this.#edits) as Partial<T>;
 		this.#saving = true;
-		this.#failed = false;
+		this.#problem = undefined;
+		let sent = false;
 		try {
 			await this.#reload();
 			if (!this.#saved) throw new Error("section is gone");
+			sent = true;
 			await this.#submit({ ...this.#saved, ...submitted });
 			for (const key of Object.keys(submitted) as (keyof T)[]) {
 				if (this.#edits[key] === submitted[key]) delete this.#edits[key];
 			}
-		} catch {
-			this.#failed = true;
+		} catch (err) {
+			this.#problem = sent && isUnanswered(err) ? "unconfirmed" : "failed";
+			if (this.#problem === "unconfirmed") {
+				await this.#reload().catch(() => {});
+			}
 		} finally {
 			this.#saving = false;
 			this.#prune();

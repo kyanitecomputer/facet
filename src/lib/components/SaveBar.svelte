@@ -15,18 +15,20 @@ interface Props {
 let { draft, labels }: Props = $props();
 
 const dirty = $derived(draft.changed.length > 0);
-const failed = $derived(dirty && draft.failed);
+const problem = $derived(dirty ? draft.problem : undefined);
 </script>
 
 <!-- Ends a settings form. It keeps its place when there is nothing to save, so
      the first edit does not shift the page. -->
 <Notice
-	tone={failed ? "error" : dirty ? "accent" : "neutral"}
-	headline={failed
+	tone={problem === "failed" ? "error" : problem ? "warn" : dirty ? "accent" : "neutral"}
+	headline={problem === "failed"
 		? m.settings_save_failed()
-		: dirty
-			? m.settings_unsaved()
-			: m.settings_no_changes()}
+		: problem
+			? m.settings_save_unconfirmed()
+			: dirty
+				? m.settings_unsaved()
+				: m.settings_no_changes()}
 	class="mt-3"
 	role="status"
 >
