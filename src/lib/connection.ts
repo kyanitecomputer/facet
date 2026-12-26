@@ -206,10 +206,11 @@ export async function replacePassword(
 		await openBackend();
 		return result;
 	}
-	if (result.error !== "unconfirmed" && result.error !== "failed") {
+	if (result.error === "rejected" || result.error === "throttled") {
 		return result;
 	}
-	// Ask the device how things are now, instead of changing it again.
+	// Ask the device how things are now, instead of changing it again. The
+	// current password is also wrong if the browser sent the change twice.
 	await renewSession();
 	return getSession()?.mustChangePassword === false ? { ok: true } : result;
 }
