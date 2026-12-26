@@ -41,7 +41,12 @@ import {
 	isLogoutUnconfirmed,
 	isSessionExpired,
 } from "#lib/auth/auth.svelte.ts";
-import { restoreSession, signIn, signOut } from "#lib/connection.ts";
+import {
+	replacePassword,
+	restoreSession,
+	signIn,
+	signOut,
+} from "#lib/connection.ts";
 import { getNodes, loadInventory } from "#lib/data/fabric.svelte.ts";
 import {
 	getSettings,
@@ -153,16 +158,59 @@ describe("requests", () => {
 	});
 });
 
+describe("a change of the password", () => {
+	const user = { username: "alice", role: UserRole.ADMIN, accessToken: "t" };
+	const session = (mustChangePassword: boolean) => () =>
+		json(
+			toJson(
+				LoginResponseSchema,
+				create(LoginResponseSchema, { ...user, mustChangePassword }),
+			),
+		);
+
+	beforeEach(async () => {
+		replies.Login = session(true);
+		replies.GetCurrentUser = session(true);
+		await signIn(CREDENTIALS);
+		expect(called("ListInventory")).toBe(0);
+	});
+
+	it("opens the backend", async () => {
+		replies.ChangePassword = () => json({});
+		expect(await replacePassword("a", "b")).toEqual({ ok: true });
+		await vi.waitFor(() => expect(called("ListInventory")).toBe(1));
+	});
+
+	it.each([
+		["got no answer", () => Promise.reject(new TypeError("Failed to fetch"))],
+		[
+			"the browser sent twice",
+			() => json({ code: "permission_denied", message: "wrong" }, 403),
+		],
+	])("that %s is right if the device made it", async (_, reply) => {
+		replies.ChangePassword = reply;
+		const refused = await replacePassword("a", "b");
+		expect(refused.ok).toBe(false);
+
+		replies.GetCurrentUser = session(false);
+		expect(await replacePassword("a", "b")).toEqual({ ok: true });
+		expect(called("ChangePassword")).toBe(2);
+	});
+});
+
 describe("a device that does not answer", () => {
 	const silent: Reply = () => new Promise(() => {});
 
-	async function settlesAfterTimeout(run: () => Promise<unknown>) {
+	async function settlesAfterTimeout(
+		run: () => Promise<unknown>,
+		seconds = 10,
+	) {
 		vi.useFakeTimers();
 		let settled = false;
 		const done = run().finally(() => {
 			settled = true;
 		});
-		await vi.advanceTimersByTimeAsync(9_000);
+		await vi.advanceTimersByTimeAsync(seconds * 1000 - 1000);
 		expect(settled).toBe(false);
 		await vi.advanceTimersByTimeAsync(2_000);
 		expect(settled).toBe(true);
@@ -172,7 +220,7 @@ describe("a device that does not answer", () => {
 	it("fails the sign-in", async () => {
 		await signOut();
 		replies.Login = silent;
-		expect(await settlesAfterTimeout(() => signIn(CREDENTIALS))).toEqual({
+		expect(await settlesAfterTimeout(() => signIn(CREDENTIALS), 30)).toEqual({
 			ok: false,
 			error: "auth_unavailable",
 		});

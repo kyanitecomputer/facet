@@ -163,7 +163,9 @@ export async function login(creds: Credentials): Promise<LoginResult> {
 	// Its reply clears the session cookie, which would be the new one's by then.
 	pendingLogout?.abort();
 	try {
-		session = toSession(await client.login(creds));
+		session = toSession(
+			await client.login(creds, { timeoutMs: PASSWORD_TIMEOUT_MS }),
+		);
 		expired = false;
 		logoutUnconfirmed = false;
 		return { ok: true, session };

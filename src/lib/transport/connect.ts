@@ -19,8 +19,8 @@ import { AuthService } from "@kyanite/schema/schema/v1/auth_pb";
 const TIMEOUT_MS = 10_000;
 
 /**
- * For a change of the password: the device computes three hashes of 2 s for it,
- * and may have others to finish first.
+ * For a login and a change of the password: the device computes one or three
+ * hashes of 2 s for it, and waits up to 5 s for others before each.
  */
 export const PASSWORD_TIMEOUT_MS = 30_000;
 
